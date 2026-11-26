@@ -7,6 +7,8 @@ import {
 } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { adminEmulatorHosts } from "./firebase-admin-emulators.js";
+import { demoProjectId, usesFirebaseEmulators } from "./firebase-mode.js";
 
 const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(
   /\\n/g,
@@ -27,6 +29,11 @@ export const hasExplicitAdminCredentials = Boolean(
 // collect page data, and parsing a placeholder key there (as CI's dummy
 // FIREBASE_ADMIN_PRIVATE_KEY is) throws and fails the whole build.
 function getAdminApp(): App {
+  if (usesFirebaseEmulators(process.env.NODE_ENV, process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS)) {
+    Object.assign(process.env, adminEmulatorHosts(process.env));
+    return getApps().find((app) => app.name === "emulator") ??
+      initializeApp({ projectId: demoProjectId }, "emulator");
+  }
   return (
     getApps()[0] ??
     initializeApp({
