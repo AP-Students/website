@@ -124,7 +124,7 @@ export default function DashboardTabs({
       <div
         role="tablist"
         aria-label="Dashboard sections"
-        className="flex overflow-x-auto border-b border-gray-300"
+        className="flex overflow-x-auto overflow-y-hidden border-b border-gray-300"
       >
         {DASHBOARD_TABS.map((tab, index) => {
           const selected = tab.id === active;
