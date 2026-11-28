@@ -80,7 +80,7 @@ export default function ProfileVisibility({ uid }: { uid: string }) {
 
   return (
     <section className="mx-auto mt-10 w-full max-w-2xl rounded-lg border border-gray-300 bg-white p-4 shadow">
-      <h2 id="profile-visibility" className="text-2xl font-bold">
+      <h2 id="profile-visibility" className="scroll-mt-24 text-2xl font-bold">
         Public profile
       </h2>
       <p role="status" className="mt-1 text-gray-600">
