@@ -11,6 +11,7 @@ interface QuizRendererProps {
   questions: QuestionFormat[];
   /** Question block id; enables the Save button. */
   instanceId?: string;
+  onSubmitAnswers?: (answers: Answers) => void;
 }
 
 type Answers = Record<number, string[]>;
@@ -18,6 +19,7 @@ type Answers = Record<number, string[]>;
 const QuizRenderer: React.FC<QuizRendererProps> = ({
   questions,
   instanceId,
+  onSubmitAnswers,
 }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
   const [answers, setAnswers] = useState<Answers>({});
@@ -78,6 +80,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
       return acc + (isCorrect ? 1 : 0);
     }, 0);
     setScore(correctCount);
+    onSubmitAnswers?.(answers);
     setShowResults(true);
     setCurrentQuestionIndex(0);
   };

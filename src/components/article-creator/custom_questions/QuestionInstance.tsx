@@ -3,6 +3,40 @@ import { type QuestionFormat } from "@/types/questions";
 import CheckForUnderstanding from "@/components/questions/checkForUnderstanding";
 import QuizRenderer from "@/components/questions/quizRenderer";
 import QuestionsInputInterface from "./QuestionsInputInterface";
+import { auth } from "@/lib/firebase";
+import { toast } from "sonner";
+
+export interface ArticleQuestionContext {
+  subject: string;
+  unitId: string;
+  chapterId: string;
+}
+
+type SubmittedAnswers = Record<number, string[]>;
+
+async function recordArticleAnswers(
+  context: ArticleQuestionContext | undefined,
+  instanceId: string | undefined,
+  answers: SubmittedAnswers,
+) {
+  const user = auth.currentUser;
+  if (!context || !instanceId || !user) return;
+  try {
+    const token = await user.getIdToken();
+    const response = await fetch("/api/activity/article-question", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ ...context, instanceId, answers }),
+    });
+    if (!response.ok) throw new Error("Unable to record article answers");
+  } catch (error) {
+    console.error("Unable to record article question answers", error);
+    toast.error("Couldn't update your problems solved total. Please try again.");
+  }
+}
 
 // This isn't a hook and I dont want it to be a hook; it works well anyways.
 /* eslint-disable react-hooks/rules-of-hooks */
@@ -69,12 +103,19 @@ export const QuestionsInput: React.FC<{ instanceId: string }> = ({
   );
 };
 
-export const QuestionsOutput: React.FC<{ instanceId: string }> = ({
-  instanceId,
-}) => {
+export const QuestionsOutput: React.FC<{
+  instanceId: string;
+  activityContext?: ArticleQuestionContext;
+}> = ({ instanceId, activityContext }) => {
   const { questions } = syncedQuestions(instanceId);
 
-  return <QuestionsView questions={questions} instanceId={instanceId} />;
+  return (
+    <QuestionsView
+      questions={questions}
+      instanceId={instanceId}
+      activityContext={activityContext}
+    />
+  );
 };
 
 /**
@@ -86,16 +127,25 @@ export const QuestionsOutput: React.FC<{ instanceId: string }> = ({
 export const QuestionsView: React.FC<{
   questions: QuestionFormat[];
   instanceId?: string;
-}> = ({ questions, instanceId }) => {
+  activityContext?: ArticleQuestionContext;
+}> = ({ questions, instanceId, activityContext }) => {
+  const onSubmit = (answers: SubmittedAnswers) =>
+    void recordArticleAnswers(activityContext, instanceId, answers);
+
   return (
     <div className="mt-8">
       {questions.length === 1 ? (
         <CheckForUnderstanding
           questionInstance={questions[0]!}
           instanceId={instanceId}
+          onSubmitAnswers={(answers) => onSubmit({ 0: answers })}
         />
       ) : questions.length > 1 ? (
-        <QuizRenderer questions={questions} instanceId={instanceId} />
+        <QuizRenderer
+          questions={questions}
+          instanceId={instanceId}
+          onSubmitAnswers={onSubmit}
+        />
       ) : null}
     </div>
   );

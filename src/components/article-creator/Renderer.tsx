@@ -1,7 +1,10 @@
 import type { OutputData } from "@editorjs/editorjs";
 import { useEffect, useMemo, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { QuestionsView } from "./custom_questions/QuestionInstance";
+import {
+  QuestionsView,
+  type ArticleQuestionContext,
+} from "./custom_questions/QuestionInstance";
 import {
   previewQuestions,
   syncPreviewRoots,
@@ -15,7 +18,10 @@ import { renderEditorJsToHtml } from "./editorjs-render";
 // imported from here by the question boxes and the test header.
 export { decodeEntities, katexMacros } from "./editorjs-render";
 
-const Renderer = (props: { content: OutputData }) => {
+const Renderer = (props: {
+  content: OutputData;
+  activityContext?: ArticleQuestionContext;
+}) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const dataFetched = useRef<boolean>(false);
   const instanceIdsLoaded = useRef<Set<string>>(new Set());
@@ -141,6 +147,7 @@ const Renderer = (props: { content: OutputData }) => {
             key={questions.length}
             questions={questions}
             instanceId={instanceId}
+            activityContext={props.activityContext}
           />,
         );
     }
