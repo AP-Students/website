@@ -38,6 +38,10 @@ const links = [
     name: "Contribute",
     href: "/apply",
   },
+  {
+    name: "Leaderboard",
+    href: "/dashboard#leaderboard",
+  },
 ];
 
 const Navbar = ({
