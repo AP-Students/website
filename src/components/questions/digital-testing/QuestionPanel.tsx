@@ -19,17 +19,19 @@ interface QuestionPanelProps {
 function LetterCircle({
   letter,
   checked,
+  multiple,
 }: {
   letter: string;
   checked: boolean;
+  multiple: boolean;
 }) {
   return (
     <span
       className={clsx(
-        "flex size-7 h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-black text-center",
+        "flex size-8 shrink-0 items-center justify-center border-2 border-black text-center",
+        multiple ? "rounded-md" : "rounded-full",
         {
           "bg-[#3075c1] text-white": checked,
-          aspectRatio: "1 / 1",
         },
       )}
     >
@@ -133,6 +135,7 @@ export default function QuestionPanel({
                   <LetterCircle
                     letter={String.fromCharCode(65 + index)}
                     checked={selectedAnswers.includes(option.id)}
+                    multiple={questionInstance.type === "multi-answer"}
                   />
                   <input
                     type={
