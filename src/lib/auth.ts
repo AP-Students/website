@@ -4,6 +4,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
+  getAdditionalUserInfo,
   sendPasswordResetEmail,
   updateProfile,
   confirmPasswordReset,
@@ -52,6 +53,16 @@ export const useAuthHandlers = () => {
     }
   };
 
+  const continueAfterSignup = () => {
+    const redirectPath = getSafeRedirectPath(
+      new URLSearchParams(window.location.search).get("redirect"),
+    );
+    const params = redirectPath
+      ? `?redirect=${encodeURIComponent(redirectPath)}`
+      : "";
+    router.replace(`/signup/profile-visibility${params}`);
+  };
+
   const getMessageFromCode = (code: string): string | undefined => {
     return code.split("/").pop()?.replaceAll("-", " ");
   };
@@ -87,8 +98,8 @@ export const useAuthHandlers = () => {
         createdWith: "email",
       });
 
-      leaveAuthPage();
       await updateUser();
+      continueAfterSignup();
     } catch (e: unknown) {
       const error = e as FirebaseAuthError;
 
@@ -143,6 +154,7 @@ export const useAuthHandlers = () => {
 
       const userCredential = await signInWithPopup(auth, provider);
       const user = userCredential.user;
+      const isNewUser = getAdditionalUserInfo(userCredential)?.isNewUser === true;
 
       const userDocRef = doc(db, "users", user.uid);
       const userDoc = await getDoc(userDocRef);
@@ -158,8 +170,9 @@ export const useAuthHandlers = () => {
         });
       }
 
-      leaveAuthPage();
       await updateUser();
+      if (isNewUser) continueAfterSignup();
+      else leaveAuthPage();
     } catch (e: unknown) {
       const error = e as FirebaseAuthError;
       throw {
