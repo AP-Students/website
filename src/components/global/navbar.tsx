@@ -19,6 +19,10 @@ import { getAuthHref } from "@/lib/redirect";
 
 const links = [
   {
+    name: "Dashboard",
+    href: "/dashboard",
+  },
+  {
     name: "library",
     href: "/library",
   },
