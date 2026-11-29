@@ -26,11 +26,11 @@ export default function PublicProfilePage() {
   // Who's looking decides what Firestore lets through, so wait for sign-in.
   const { user, loading } = useUser();
   const viewer = user?.uid;
-
+  const [profileVersion, setProfileVersion] = useState(0);
   const [streak, setStreak] = useState<number>();
   useEffect(() => {
     setStreak(undefined);
-    if (!uid || loading) return;
+    if (!uid || loading || profileVersion === 0) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -49,7 +49,7 @@ export default function PublicProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [uid, viewer, loading]);
+  }, [uid, viewer, loading, profileVersion]);
   const [profile, setProfile] = useState<PublicProfile | null | undefined>(
     undefined,
   );
@@ -74,6 +74,7 @@ export default function PublicProfilePage() {
             ? data
             : null,
         );
+        setProfileVersion((version) => version + 1);
       },
       (error) => {
         if (error.code === "permission-denied") {
