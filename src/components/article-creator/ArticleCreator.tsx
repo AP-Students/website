@@ -18,6 +18,7 @@ import {
   revertTableObjectToArray,
 } from "./FetchArticleFunctions";
 import { sanitizeAlignment } from "./alignment";
+import { dropUndefinedFields } from "@/lib/articleBlocks";
 import { Blocker } from "@/app/admin/subject/navigation-block";
 import { AutosaveStatus } from "@/app/admin/subject/autosave-status";
 import { useAutosave } from "@/components/hooks/useAutosave";
@@ -238,6 +239,9 @@ function ArticleCreator({ className }: { className?: string }) {
       /* eslint-enable */
 
       newArticle.data.blocks = updatedDataBlocks;
+      // A pasted table saves `stretched: undefined`, and Firestore rejects
+      // the whole chapter over it. Only the blocks: `createdAt` is a Date.
+      dropUndefinedFields(newArticle.data.blocks);
       await setDoc(docRef, newArticle);
     } catch (error) {
       console.error("Error saving article:", error);
@@ -357,7 +361,9 @@ function ArticleCreator({ className }: { className?: string }) {
                   buttonVariants({ variant: "outline" }),
                   "rounded-sm pl-3",
                 )}
-                onClick={() => void editorHandleRef.current?.copyDataToClipboard()}
+                onClick={() =>
+                  void editorHandleRef.current?.copyDataToClipboard()
+                }
                 type="button"
               >
                 <ClipboardCopy className="mr-1" />
@@ -400,7 +406,10 @@ function ArticleCreator({ className }: { className?: string }) {
             />
             <div className="mt-2 flex justify-end">
               <button
-                className={cn(buttonVariants({ variant: "outline" }), "rounded-sm")}
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "rounded-sm",
+                )}
                 onClick={() => void handleImportPastedJson()}
                 type="button"
               >

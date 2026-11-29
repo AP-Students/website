@@ -106,6 +106,9 @@ export const useFetchAndCache = (params: Params, admin?: boolean) => {
         const key = getKey(); // This is probably where the issue is steming from for content?
         const cachedContent = await getCachedContent(key);
         if (!admin && cachedContent) {
+          // Content cached before every table was reverted still holds the
+          // second and later tables as `{ row0, ... }` maps.
+          revertTableObjectToArray(cachedContent.data);
           setContent(cachedContent);
         } else {
           const pageDocRef = doc(

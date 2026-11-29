@@ -1,5 +1,6 @@
 import type { OutputData } from "@editorjs/editorjs";
 import { env } from "@/env.js";
+import { revertTableBlocks } from "@/lib/articleBlocks";
 
 /**
  * Server-side helpers for reading public subject data via the Firestore REST
@@ -93,7 +94,8 @@ export async function getAllSubjects(): Promise<SitemapSubject[]> {
         units: (Array.isArray(fields.units)
           ? fields.units
           : []) as SitemapUnit[],
-        hasUnit0: typeof fields.hasUnit0 === "boolean" ? fields.hasUnit0 : false,
+        hasUnit0:
+          typeof fields.hasUnit0 === "boolean" ? fields.hasUnit0 : false,
       };
     });
   } catch {
@@ -131,26 +133,6 @@ export interface ChapterContent {
   author: string;
   displayName: string;
   title: string;
-}
-
-/**
- * Firestore stores table block content as a map (`{ row0: [...], row1: [...] }`)
- * because nested arrays aren't allowed. EditorJS expects an array of rows, so
- * convert every table block back. Mirrors `revertTableObjectToArray`, but kept
- * here so this server module doesn't import the client-only article helpers.
- */
-function revertTableBlocks(data: OutputData): void {
-  for (const block of data.blocks ?? []) {
-    if (block.type !== "table") continue;
-    const blockData = block.data as { content?: unknown };
-    const content = blockData.content;
-    if (content && typeof content === "object" && !Array.isArray(content)) {
-      const rows = content as Record<string, unknown>;
-      blockData.content = Object.keys(rows)
-        .sort()
-        .map((key) => rows[key]);
-    }
-  }
 }
 
 /**
