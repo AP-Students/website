@@ -79,7 +79,7 @@ const Navbar = ({
         <div className="mx-auto flex w-full max-w-[92rem] items-center gap-3 px-4 lg:gap-5 xl:px-8">
           <div
             className={cn(
-              "flex w-[30%] shrink-0 items-center",
+              "flex shrink-0 items-center w-[30%]",
               hideLinks ? "pl-2 xl:pl-4" : "",
             )}
           >
@@ -90,7 +90,7 @@ const Navbar = ({
           </div>
 
           {!hideLinks && (
-            <div className="hidden flex-1 shrink-0 items-center justify-center gap-6 lg:flex">
+            <div className="hidden flex-1 shrink-0 justify-center items-center gap-6 lg:flex">
               {links.map((link) => (
                 <NavbarLink key={link.name} href={link.href}>
                   {link.name}
@@ -99,7 +99,7 @@ const Navbar = ({
             </div>
           )}
 
-          <div className="ml-auto flex w-[30%] shrink-0 items-center justify-end gap-4">
+          <div className="ml-auto flex shrink-0 items-center justify-end gap-4 w-[30%]">
             <GitHubStarButton />
             {user ? (
               <SignedInPfp />
@@ -229,8 +229,8 @@ const NavbarLink = ({
 };
 
 // Links to the repo so visitors can star it. On desktop below the xl
-// breakpoint only "Star" is visible, so the navbar does not crowd; screen
-// readers always hear the full "Star on GitHub".
+// breakpoint only the GitHub icon is visible, so the navbar does not crowd;
+// screen readers always hear the full "Star on GitHub".
 const GitHubStarButton = ({
   mobile = false,
   className,
@@ -243,16 +243,18 @@ const GitHubStarButton = ({
       href={GITHUB_REPO_URL}
       target="_blank"
       rel="noopener noreferrer"
-      className={cn(buttonVariants({ variant: "outline" }), "gap-2", className)}
+      className={cn(
+        buttonVariants({ variant: "outline" }),
+        "gap-2",
+        !mobile && "w-10 px-0 xl:w-auto xl:px-4",
+        className,
+      )}
     >
       <GitHubMark className="h-4 w-4" />
-      <span>
-        Star
-        <span className={mobile ? undefined : "sr-only xl:not-sr-only"}>
-          {" on GitHub"}
-        </span>
-        <span className="sr-only"> (opens in a new tab)</span>
+      <span className={mobile ? undefined : "sr-only xl:not-sr-only"}>
+        Star on GitHub
       </span>
+      <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
 };
