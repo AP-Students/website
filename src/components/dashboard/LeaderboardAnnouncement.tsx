@@ -67,6 +67,7 @@ export default function LeaderboardAnnouncement({
         </p>
         <Link
           href="/dashboard#leaderboard"
+          onClick={() => void dismiss()}
           className="mt-2 inline-block font-semibold text-primary underline underline-offset-2"
         >
           View the leaderboard
