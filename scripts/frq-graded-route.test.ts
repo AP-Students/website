@@ -115,6 +115,77 @@ void test("notification bell persists individual and bulk acknowledgements and r
   assert.equal(errors.length, 1);
 });
 
+void test("dashboard notifications have an X that dismisses them without opening them", async () => {
+  const calls: string[] = [];
+  const errors: string[] = [];
+  const focused: string[] = [];
+  const frames: (() => void)[] = [];
+  const componentModule = moduleExports(
+    "../src/components/dashboard/NotificationFeed.tsx",
+    {
+      "react/jsx-runtime": jsxRuntime,
+      "next/link": { default: "a" },
+      sonner: { toast: { error: (message: string) => errors.push(message) } },
+      "lucide-react": { X: "svg" },
+    },
+    {
+      requestAnimationFrame: (callback: () => void) => frames.push(callback),
+      CSS: { escape: (value: string) => value },
+      document: {
+        querySelector: (selector: string) => ({
+          focus: () => focused.push(selector),
+        }),
+      },
+    },
+  );
+  const Feed = componentModule.default as (
+    props: Record<string, unknown>,
+  ) => unknown;
+  const notifications = [
+    { id: "badge", type: "achievement", readAt: null },
+    { id: "grade", type: "frq_graded", readAt: null },
+    { id: "old", type: "achievement", readAt: "timestamp" },
+    { id: "other", type: "streak", readAt: null },
+  ].map((item) => ({
+    ...item,
+    title: `Title ${item.id}`,
+    body: "Body",
+    href: `/dashboard#${item.id}`,
+  }));
+  const tree = elements(
+    Feed({
+      notifications,
+      markRead: async (id: string) => {
+        calls.push(id);
+        if (id === "grade") throw new Error("write failed");
+      },
+    }),
+  );
+  const xs = tree.filter((item) => item.type === "button");
+  // Only unread achievements and grades are shown, each with its own X.
+  assert.deepEqual(
+    xs.map((x) => x.props["aria-label"]),
+    ["Dismiss: Title badge", "Dismiss: Title grade"],
+  );
+  assert.ok(xs.every((x) => x.props.type === "button"));
+
+  (xs[0]!.props.onClick as () => void)();
+  await settle();
+  assert.deepEqual(calls, ["badge"]);
+  frames.forEach((frame) => frame());
+  // Focus moves to the next notification's X.
+  assert.deepEqual(focused, ['[data-dismiss-notification="grade"]']);
+
+  // Opening a notification still marks it read, and a failed write says so.
+  const link = tree.find(
+    (item) => item.type === "a" && item.props.href === "/dashboard#grade",
+  )!;
+  (link.props.onClick as () => void)();
+  await settle();
+  assert.deepEqual(calls, ["badge", "grade"]);
+  assert.equal(errors.length, 1);
+});
+
 void test("saved FRQ processing can retry after failure without touching the queue or changing the grade", async () => {
   const state: unknown[] = [];
   let cursor = 0;
