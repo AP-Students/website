@@ -15,10 +15,14 @@ function parseAnswers(value: unknown): SubmittedAnswers | null {
   const answers: SubmittedAnswers = {};
   for (const [index, answerIds] of Object.entries(value)) {
     if (!/^\d+$/.test(index) || !Array.isArray(answerIds)) return null;
-    if (answerIds.some((id) => typeof id !== "string" || id.length === 0)) {
-      return null;
+    const parsed: string[] = [];
+    for (const id of answerIds) {
+      if (typeof id !== "string") return null;
+      // A cleared FRQ field can arrive as [""]. Ignore blank values so it
+      // cannot invalidate the MCQ answers submitted alongside it.
+      if (id.length > 0) parsed.push(id);
     }
-    answers[Number(index)] = answerIds as string[];
+    answers[Number(index)] = parsed;
   }
   return answers;
 }
