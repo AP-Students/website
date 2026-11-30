@@ -55,20 +55,17 @@ export default function SignupProfileVisibility() {
         <h1 className="text-3xl font-bold">Who can see your profile?</h1>
         <p className="mt-4 text-gray-700">
           Anyone with the link can view your profile, even if they aren&apos;t
-          logged in. Your name, photo, level, and XP will also appear on the
-          student leaderboard.
+          logged in. Here&apos;s exactly what making your profile public shows:
         </p>
 
         <div className="mt-5 rounded-lg bg-gray-50 p-4">
           <h2 className="font-semibold">If you make your profile public, people can see:</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-700">
-            <li>Your name and photo</li>
+            <li>Your first name and photo</li>
             <li>Your level and XP</li>
             <li>Your current streak</li>
             <li>Problems solved and subjects completed</li>
             <li>The achievements you&apos;ve earned</li>
-            <li>Last active day</li>
-            <li>Your timezone</li>
           </ul>
           <p className="mt-3 text-sm text-gray-600">
             Your email, activity, and calendar always stay private. You can
