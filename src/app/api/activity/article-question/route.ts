@@ -23,7 +23,7 @@ function parseAnswers(value: unknown): SubmittedAnswers | null {
   return answers;
 }
 
-/** Counts each correctly answered article question once per student. */
+/** Counts correct first attempts for article questions, once per student. */
 export async function POST(request: NextRequest) {
   const caller = await requireUser(request);
   if ("error" in caller) return caller.error;
@@ -62,27 +62,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Article question not found" }, { status: 404 });
   }
 
-  const correctIndexes = Object.entries(answers).flatMap(([rawIndex, selected]) => {
+  const submittedAttempts = Object.entries(answers).flatMap(([rawIndex, selected]) => {
     const index = Number(rawIndex);
     const question = questions[index] as QuestionFormat | undefined;
     if (
       !question ||
       question.type === "frq" ||
+      selected.length === 0 ||
       !Array.isArray(question.options) ||
       !Array.isArray(question.answers) ||
       !question.answers.every((answer) => typeof answer === "string")
     ) return [];
     const correctIds = correctOptionIds(question.options, question.answers);
-    const isCorrect = correctIds.length > 0 &&
-      correctIds.length === selected.length &&
-      correctIds.every((id) => selected.includes(id));
-    return isCorrect ? [index] : [];
+    return [{
+      index,
+      correct: correctIds.length > 0 &&
+        correctIds.length === selected.length &&
+        correctIds.every((id) => selected.includes(id)),
+    }];
   });
-  if (correctIndexes.length === 0) {
-    return NextResponse.json({ counted: 0, alreadyRecorded: true });
+  if (submittedAttempts.length === 0) {
+    return NextResponse.json({ counted: 0, alreadyRecorded: false });
   }
 
-  const receiptRefs = correctIndexes.map((index) => {
+  const receiptRefs = submittedAttempts.map(({ index }) => {
     const key = createHash("sha256")
       .update(`${subject}\0${unitId}\0${chapterId}\0${instanceId}\0${index}`)
       .digest("hex");
@@ -97,32 +100,40 @@ export async function POST(request: NextRequest) {
         ...receiptRefs.map((ref) => transaction.get(ref)),
       ]);
       const statsData = stats.data() ?? {};
-      const freshIndexes = correctIndexes.filter((_, index) => !receipts[index]?.exists);
-      if (freshIndexes.length === 0) {
+      const freshAttempts = submittedAttempts.filter((_, index) => !receipts[index]?.exists);
+      if (freshAttempts.length === 0) {
         return { counted: 0, alreadyRecorded: true };
       }
 
-      const problemsSolved = (typeof statsData.problemsSolved === "number" ? statsData.problemsSolved : 0) + freshIndexes.length;
-      const newlyUnlocked = await awardAchievements(transaction, adminDb, caller.uid, {
-        ...statsData,
-        problemsSolved,
-      });
-      freshIndexes.forEach((questionIndex) => {
-        const receiptIndex = correctIndexes.indexOf(questionIndex);
+      const correctFirstAttempts = freshAttempts.filter((attempt) => attempt.correct);
+      let newlyUnlocked: string[] = [];
+      if (correctFirstAttempts.length > 0) {
+        const problemsSolved = (typeof statsData.problemsSolved === "number" ? statsData.problemsSolved : 0) + correctFirstAttempts.length;
+        newlyUnlocked = await awardAchievements(transaction, adminDb, caller.uid, {
+          ...statsData,
+          problemsSolved,
+        });
+      }
+
+      freshAttempts.forEach((attempt) => {
+        const receiptIndex = submittedAttempts.indexOf(attempt);
         transaction.create(receiptRefs[receiptIndex]!, {
           subject,
           unitId,
           chapterId,
           instanceId,
-          questionIndex,
+          questionIndex: attempt.index,
+          correct: attempt.correct,
           recordedAt: FieldValue.serverTimestamp(),
         });
       });
-      transaction.set(statsRef, {
-        problemsSolved: FieldValue.increment(freshIndexes.length),
-        updatedAt: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      return { counted: freshIndexes.length, alreadyRecorded: false, newlyUnlocked };
+      if (correctFirstAttempts.length > 0) {
+        transaction.set(statsRef, {
+          problemsSolved: FieldValue.increment(correctFirstAttempts.length),
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      }
+      return { counted: correctFirstAttempts.length, alreadyRecorded: false, newlyUnlocked };
     });
 
     return NextResponse.json(result);
