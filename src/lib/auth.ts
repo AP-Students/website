@@ -10,7 +10,7 @@ import {
   confirmPasswordReset,
   applyActionCode,
 } from "firebase/auth";
-import { doc, setDoc, getDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase"; // Firestore instance
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -96,6 +96,7 @@ export const useAuthHandlers = () => {
         photoURL: defaultPhotoURL,
         access: "user",
         createdWith: "email",
+        createdAt: serverTimestamp(),
       });
 
       await updateUser();
@@ -167,6 +168,7 @@ export const useAuthHandlers = () => {
           photoURL: user.photoURL,
           access: "user", // Default access level
           createdWith: "google",
+          createdAt: serverTimestamp(),
         });
       }
 

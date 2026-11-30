@@ -13,6 +13,7 @@ export interface User {
   createdAt: Date;
   lastFrqResponseAt: Timestamp;
   mySubjects?: string[];
+  dismissedAnnouncements?: string[];
 }
 
 export interface UserChapterData {
