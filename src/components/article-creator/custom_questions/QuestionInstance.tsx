@@ -130,19 +130,7 @@ export const QuestionsView: React.FC<{
   activityContext?: ArticleQuestionContext;
 }> = ({ questions, instanceId, activityContext }) => {
   const onSubmit = (answers: SubmittedAnswers) => {
-    const gradedAnswers = Object.fromEntries(
-      Object.entries(answers).filter(([rawIndex, selected]) => {
-        const question = questions[Number(rawIndex)];
-        return (
-          question?.type !== "frq" &&
-          selected.length > 0 &&
-          selected.every((id) => id.length > 0)
-        );
-      }),
-    );
-    if (Object.keys(gradedAnswers).length > 0) {
-      void recordArticleAnswers(activityContext, instanceId, gradedAnswers);
-    }
+    void recordArticleAnswers(activityContext, instanceId, answers);
   };
 
   return (

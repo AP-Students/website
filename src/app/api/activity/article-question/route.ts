@@ -66,13 +66,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Article question not found" }, { status: 404 });
   }
 
-  const submittedAttempts = Object.entries(answers).flatMap(([rawIndex, selected]) => {
-    const index = Number(rawIndex);
-    const question = questions[index] as QuestionFormat | undefined;
+  const submittedAttempts = questions.flatMap((rawQuestion, index) => {
+    const question = rawQuestion as QuestionFormat | undefined;
+    const selected = answers[index] ?? [];
     if (
       !question ||
       question.type === "frq" ||
-      selected.length === 0 ||
       !Array.isArray(question.options) ||
       !Array.isArray(question.answers) ||
       !question.answers.every((answer) => typeof answer === "string")

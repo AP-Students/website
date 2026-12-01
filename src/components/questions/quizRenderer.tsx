@@ -65,6 +65,12 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   };
 
   const handleSubmitTest = (): void => {
+    const submittedAnswers = Object.fromEntries(
+      questions.map((_, index) => [
+        index,
+        (answers[index] ?? []).filter((answer) => answer.length > 0),
+      ]),
+    ) as Answers;
     const correctCount = questions.reduce((acc, question, index) => {
       // Skip free-response questions - they are not auto-graded.
       if (question.type === "frq") return acc;
@@ -80,7 +86,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
       return acc + (isCorrect ? 1 : 0);
     }, 0);
     setScore(correctCount);
-    onSubmitAnswers?.(answers);
+    onSubmitAnswers?.(submittedAnswers);
     setShowResults(true);
     setCurrentQuestionIndex(0);
   };
