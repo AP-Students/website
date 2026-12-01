@@ -6,8 +6,7 @@ import { arrayUnion, doc, getDoc, updateDoc } from "firebase/firestore";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import { db } from "@/lib/firebase";
-
-const ANNOUNCEMENT_ID = "leaderboard-launch-private-profile";
+import { LEADERBOARD_ANNOUNCEMENT_ID } from "@/lib/dashboard/announcements";
 
 export default function LeaderboardAnnouncement({
   uid,
@@ -18,7 +17,7 @@ export default function LeaderboardAnnouncement({
 }) {
   const [isPublic, setIsPublic] = useState<boolean>();
   const [dismissed, setDismissed] = useState(() =>
-    dismissedAnnouncements.includes(ANNOUNCEMENT_ID),
+    dismissedAnnouncements.includes(LEADERBOARD_ANNOUNCEMENT_ID),
   );
 
   useEffect(() => {
@@ -41,7 +40,7 @@ export default function LeaderboardAnnouncement({
     setDismissed(true);
     try {
       await updateDoc(doc(db, "users", uid), {
-        dismissedAnnouncements: arrayUnion(ANNOUNCEMENT_ID),
+        dismissedAnnouncements: arrayUnion(LEADERBOARD_ANNOUNCEMENT_ID),
       });
     } catch (error) {
       console.error("Unable to dismiss leaderboard announcement", error);

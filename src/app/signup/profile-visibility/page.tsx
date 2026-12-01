@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { arrayUnion, doc, updateDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
 import { getSafeRedirectPath } from "@/lib/redirect";
 import { Button } from "@/components/ui/button";
+import { LEADERBOARD_ANNOUNCEMENT_ID } from "@/lib/dashboard/announcements";
 
 export default function SignupProfileVisibility() {
   const router = useRouter();
@@ -36,6 +38,10 @@ export default function SignupProfileVisibility() {
         body: JSON.stringify({ isPublic: choice }),
       });
       if (!response.ok) throw new Error("Unable to save your profile setting");
+
+      await updateDoc(doc(db, "users", auth.currentUser.uid), {
+        dismissedAnnouncements: arrayUnion(LEADERBOARD_ANNOUNCEMENT_ID),
+      });
 
       const redirectPath = getSafeRedirectPath(
         new URLSearchParams(window.location.search).get("redirect"),

@@ -23,8 +23,8 @@ import SavedAndInProgress, {
 import { listSavedItems, unsaveItem } from "@/lib/savedItems";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
-import { doc, onSnapshot, Timestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import type { User } from "@/types/user";
 import type { SavedItem } from "@/types/dashboard";
 import { useStudyStreak } from "@/components/hooks/useStudyStreak";
@@ -69,21 +69,6 @@ export default function Dashboard() {
     error: notificationError,
     markRead,
   } = useNotifications(uid);
-
-  const tomorrowStart = new Date();
-  tomorrowStart.setHours(24, 0, 0, 0);
-  const accountCreatedAt = userDoc?.createdAt as Date | Timestamp | undefined;
-  const accountCreatedAtMs = accountCreatedAt
-    ? accountCreatedAt instanceof Date
-      ? accountCreatedAt.getTime()
-      : accountCreatedAt.toMillis()
-    : auth.currentUser?.metadata.creationTime
-      ? Date.parse(auth.currentUser.metadata.creationTime)
-      : undefined;
-  const showLeaderboardAnnouncement =
-    accountCreatedAtMs !== undefined &&
-    Number.isFinite(accountCreatedAtMs) &&
-    accountCreatedAtMs < tomorrowStart.getTime();
 
   useEffect(() => {
     if (!uid) return;
@@ -283,7 +268,7 @@ export default function Dashboard() {
       />
 
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
-        {showLeaderboardAnnouncement && userDoc && (
+        {userDoc && (
           <LeaderboardAnnouncement
             key={user.uid}
             uid={user.uid}
