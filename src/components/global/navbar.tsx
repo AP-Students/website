@@ -98,7 +98,7 @@ const Navbar = ({
           </div>
 
           {!hideLinks && (
-            <div className="hidden min-w-0 flex-1 items-center justify-center gap-6 lg:flex">
+            <div className="hidden min-w-0 flex-1 items-center justify-center gap-3 lg:flex xl:gap-6">
               {links.map((link) => (
                 <NavbarLink key={link.name} href={link.href}>
                   {link.name}
