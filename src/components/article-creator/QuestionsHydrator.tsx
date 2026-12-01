@@ -3,7 +3,10 @@
 import type { OutputData } from "@editorjs/editorjs";
 import { useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { QuestionsOutput } from "./custom_questions/QuestionInstance";
+import {
+  QuestionsOutput,
+  type ArticleQuestionContext,
+} from "./custom_questions/QuestionInstance";
 import type { QuestionFormat } from "@/types/questions";
 
 const rootMap = new Map<Element, Root>();
@@ -22,9 +25,11 @@ const rootMap = new Map<Element, Root>();
 export default function QuestionsHydrator({
   content,
   containerId,
+  activityContext,
 }: {
   content: OutputData;
   containerId: string;
+  activityContext?: ArticleQuestionContext;
 }) {
   useEffect(() => {
     const container = document.getElementById(containerId);
@@ -67,11 +72,16 @@ export default function QuestionsHydrator({
           root = createRoot(placeholder);
           rootMap.set(placeholder, root);
         }
-        root.render(<QuestionsOutput instanceId={instanceId.toString()} />);
+        root.render(
+          <QuestionsOutput
+            instanceId={instanceId.toString()}
+            activityContext={activityContext}
+          />,
+        );
       }
       /* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
     });
-  }, [content, containerId]);
+  }, [content, containerId, activityContext]);
 
   return null;
 }

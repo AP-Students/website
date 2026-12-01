@@ -53,13 +53,26 @@ export default async function Page({ params }: { params: PageParams }) {
       author={content.author}
       hasUnit0={subject.hasUnit0}
     >
-      <ChapterArticle data={content.data} />
+      <ChapterArticle
+        data={content.data}
+        activityContext={{
+          subject: params.slug,
+          unitId: unit.id,
+          chapterId: params.id,
+        }}
+      />
     </ChapterScaffold>
   );
 }
 
 /** Server-rendered chapter body + client hydration of interactive question cards. */
-function ChapterArticle({ data }: { data: OutputData }) {
+function ChapterArticle({
+  data,
+  activityContext,
+}: {
+  data: OutputData;
+  activityContext: { subject: string; unitId: string; chapterId: string };
+}) {
   return (
     <>
       <article
@@ -67,7 +80,11 @@ function ChapterArticle({ data }: { data: OutputData }) {
         className="prose break-words [overflow-wrap:anywhere] before:prose-code:content-none after:prose-code:content-none"
         dangerouslySetInnerHTML={{ __html: renderEditorJsToHtml(data) }}
       ></article>
-      <QuestionsHydrator content={data} containerId={CONTAINER_ID} />
+      <QuestionsHydrator
+        content={data}
+        containerId={CONTAINER_ID}
+        activityContext={activityContext}
+      />
     </>
   );
 }

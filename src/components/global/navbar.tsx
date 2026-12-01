@@ -21,6 +21,10 @@ const GITHUB_REPO_URL = "https://github.com/AP-Students/website";
 
 const links = [
   {
+    name: "Dashboard",
+    href: "/dashboard",
+  },
+  {
     name: "library",
     href: "/library",
   },
@@ -35,6 +39,10 @@ const links = [
   {
     name: "Contribute",
     href: "/apply",
+  },
+  {
+    name: "Leaderboard",
+    href: "/dashboard#leaderboard",
   },
 ];
 
@@ -79,7 +87,7 @@ const Navbar = ({
         <div className="mx-auto flex w-full max-w-[92rem] items-center gap-3 px-4 lg:gap-5 xl:px-8">
           <div
             className={cn(
-              "flex shrink-0 items-center w-[30%]",
+              "flex shrink-0 items-center",
               hideLinks ? "pl-2 xl:pl-4" : "",
             )}
           >
@@ -90,7 +98,7 @@ const Navbar = ({
           </div>
 
           {!hideLinks && (
-            <div className="hidden flex-1 shrink-0 justify-center items-center gap-6 lg:flex">
+            <div className="hidden min-w-0 flex-1 items-center justify-center gap-3 lg:flex xl:gap-6">
               {links.map((link) => (
                 <NavbarLink key={link.name} href={link.href}>
                   {link.name}

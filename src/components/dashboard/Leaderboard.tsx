@@ -224,7 +224,7 @@ function Board({
                 Your profile is private, so you&apos;re not on the leaderboard.
                 With {xp.toLocaleString()} XP you&apos;d be{" "}
                 <strong>#{myRank}</strong>.{" "}
-                <a href="#profile" className="text-primary underline">
+                <a href="#profile-visibility" className="text-primary underline">
                   Make your profile public
                 </a>{" "}
                 to show up.

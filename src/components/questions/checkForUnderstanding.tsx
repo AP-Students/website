@@ -12,11 +12,13 @@ interface Props {
   questionInstance: QuestionFormat;
   /** Question block id; enables the Save button. */
   instanceId?: string;
+  onSubmitAnswers?: (answers: string[]) => void;
 }
 
 const CheckForUnderstanding: React.FC<Props> = ({
   questionInstance,
   instanceId,
+  onSubmitAnswers,
 }) => {
   const isFrq = questionInstance.type === "frq";
   const frqId = useId();
@@ -52,6 +54,7 @@ const CheckForUnderstanding: React.FC<Props> = ({
     }
     if (selectedOptions.length > 0) {
       setSubmitted(true);
+      onSubmitAnswers?.(selectedOptions);
       const allCorrect =
         correctIds.length > 0 &&
         correctIds.length === selectedOptions.length &&

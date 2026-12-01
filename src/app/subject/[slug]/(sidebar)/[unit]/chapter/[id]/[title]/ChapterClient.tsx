@@ -93,7 +93,14 @@ const ChapterClient = ({
         author={content.author}
         hasUnit0={subject.hasUnit0}
       >
-        <Renderer content={content.data} />
+        <Renderer
+          content={content.data}
+          activityContext={{
+            subject: params.slug,
+            unitId: subject.units[unitIndex]!.id,
+            chapterId: params.id,
+          }}
+        />
       </ChapterScaffold>
     );
   }

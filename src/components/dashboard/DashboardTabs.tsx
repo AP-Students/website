@@ -65,11 +65,29 @@ export default function DashboardTabs({
       const url = new URL(link.href);
       const id = url.hash.slice(1);
       if (
-        url.origin === window.location.origin &&
-        url.pathname === window.location.pathname &&
-        isTabId(id)
-      )
+        url.origin !== window.location.origin ||
+        url.pathname !== window.location.pathname
+      ) return;
+
+      if (id === "profile-visibility") {
+        event.preventDefault();
+        setActive("profile");
+        const { pathname, search } = window.location;
+        window.history.replaceState(
+          null,
+          "",
+          `${pathname}${search}#profile`,
+        );
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            document
+              .getElementById("profile-visibility")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+      } else if (isTabId(id)) {
         setActive(id);
+      }
     };
     sync();
     window.addEventListener("hashchange", sync);
@@ -124,7 +142,7 @@ export default function DashboardTabs({
       <div
         role="tablist"
         aria-label="Dashboard sections"
-        className="flex overflow-x-auto border-b border-gray-300"
+        className="flex overflow-x-auto overflow-y-hidden border-b border-gray-300"
       >
         {DASHBOARD_TABS.map((tab, index) => {
           const selected = tab.id === active;

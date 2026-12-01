@@ -2,7 +2,8 @@
 import Navbar from "@/components/global/navbar";
 import Footer from "@/components/global/footer";
 import { useUser } from "@/components/hooks/UserContext";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { getAuthHref } from "@/lib/redirect";
 import ExperienceCard from "@/components/dashboard/ExperienceCard";
 import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import DashboardTabs from "@/components/dashboard/DashboardTabs";
@@ -37,6 +38,7 @@ import { streakAsOf } from "@/lib/gamification/streak";
 import { toDayKey } from "@/lib/gamification/calendarDay";
 import ProfileVisibility from "@/components/dashboard/ProfileVisibility";
 import Leaderboard from "@/components/dashboard/Leaderboard";
+import LeaderboardAnnouncement from "@/components/dashboard/LeaderboardAnnouncement";
 
 function LoadError({ children }: { children: string }) {
   return (
@@ -48,13 +50,6 @@ function LoadError({ children }: { children: string }) {
 
 export default function Dashboard() {
   const { user, loading } = useUser();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push("/login");
-    }
-  }, [loading, user, router]);
 
   const [userDoc, setUserDoc] = useState<User | null | undefined>(undefined);
   const uid = user?.uid;
@@ -126,7 +121,7 @@ export default function Dashboard() {
     }
   };
 
-  if (loading || !user) {
+  if (loading) {
     return (
       <div>
         <Navbar />
@@ -136,6 +131,40 @@ export default function Dashboard() {
         >
           Loading your dashboard…
         </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <Navbar />
+        <main className="flex flex-1 items-center justify-center bg-primary-foreground px-4 py-12">
+          <section className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+            <h1 className="text-3xl font-bold">
+              Log in or sign up to view your dashboard
+            </h1>
+            <p className="mt-3 text-gray-600">
+              Your dashboard keeps track of your progress, achievements, and
+              activity. Log in or create an account to see it.
+            </p>
+            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                href={getAuthHref("/login", "/dashboard")}
+                className="rounded-md border border-gray-300 px-6 py-3 font-semibold text-gray-800 hover:bg-gray-50"
+              >
+                Log in
+              </Link>
+              <Link
+                href={getAuthHref("/signup", "/dashboard")}
+                className="rounded-md bg-primary px-6 py-3 font-semibold text-white hover:opacity-90"
+              >
+                Sign up
+              </Link>
+            </div>
+          </section>
+        </main>
+        <Footer />
       </div>
     );
   }
@@ -239,6 +268,13 @@ export default function Dashboard() {
       />
 
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
+        {userDoc && (
+          <LeaderboardAnnouncement
+            key={user.uid}
+            uid={user.uid}
+            dismissedAnnouncements={userDoc.dismissedAnnouncements ?? []}
+          />
+        )}
         {notificationError && (
           <LoadError>
             Couldn&apos;t load your notifications. Refresh to try again.
