@@ -31,6 +31,7 @@ interface HeaderProps {
   onTimeChange?: (secondsRemaining: number) => void;
   /** Whether the student's answers and time left are being saved. */
   progressSaved?: boolean;
+  onAnalyticsPauseChange?: (paused: boolean) => void;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -42,10 +43,10 @@ const Header: React.FC<HeaderProps> = ({
   referenceSheet,
   onTimeChange,
   progressSaved = false,
+  onAnalyticsPauseChange,
 }) => {
   const [showReferenceSheet, setShowReferenceSheet] = useState(false);
-  const [showReferenceSheetError, setShowReferenceSheetError] =
-    useState(false);
+  const [showReferenceSheetError, setShowReferenceSheetError] = useState(false);
   const referenceButtonRef = useRef<HTMLButtonElement>(null);
   const referenceSheetUnavailable = referenceSheetEnabled && !referenceSheet;
   const pathname = usePathname() ?? "";
@@ -55,6 +56,16 @@ const Header: React.FC<HeaderProps> = ({
   const [showDirections, setShowDirections] = useState(true);
   const directionsRef = useRef<HTMLDivElement>(null); // Ref for detecting outside clicks
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    onAnalyticsPauseChange?.(
+      timer.paused || showDirections || showReferenceSheet,
+    );
+  }, [
+    timer.paused,
+    showDirections,
+    showReferenceSheet,
+    onAnalyticsPauseChange,
+  ]);
 
   // The test hands itself in when time runs out.
   useEffect(() => {
@@ -232,8 +243,8 @@ const Header: React.FC<HeaderProps> = ({
           className="absolute left-0 right-0 top-12 z-[9000] border-2 border-red-300 bg-red-50 p-5 text-red-700 shadow-lg"
         >
           <p>
-            The reference sheet for this test could not be loaded. Your
-            answers are unaffected — you can continue the test without it.
+            The reference sheet for this test could not be loaded. Your answers
+            are unaffected — you can continue the test without it.
           </p>
           <button
             onClick={() => setShowReferenceSheetError(false)}

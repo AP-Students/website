@@ -40,6 +40,8 @@ import { addDoc, serverTimestamp } from "firebase/firestore";
 import { BookOpen, Calculator, LogOut } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuestionAnalytics } from "@/components/hooks/useQuestionAnalytics";
+import { recordQuestionAttempt } from "@/lib/analytics/client";
 
 type FRQTestRendererProps = {
   template: FRQTemplate | null;
@@ -102,6 +104,26 @@ const FRQTestRenderer = ({
   const [showSubmissionModal, setShowSubmissionModal] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
   const calculatorButtonRef = useRef<HTMLButtonElement>(null);
+  const analytics = useQuestionAnalytics(
+    template?.id
+      ? {
+          kind: "frq",
+          subject: template.subject,
+          unitId: template.unitId,
+          id: template.id,
+        }
+      : undefined,
+    questions[currentQuestionIndex]?.id ?? "",
+    !hasSubmitted &&
+      !timer.paused &&
+      !showReviewPage &&
+      !showDirections &&
+      !showReferenceSheet,
+  );
+
+  const readAnalyticsTime = analytics.snapshot;
+  const stopAnalyticsTime = analytics.stop;
+  const restoreAnalyticsTime = analytics.restore;
 
   // A refresh, a closed laptop or a stray back-navigation used to lose the
   // whole attempt. The draft is now saved while the student writes, and they
@@ -112,8 +134,12 @@ const FRQTestRenderer = ({
     template,
     userLoading ? undefined : (user?.uid ?? null),
     responses,
+    readAnalyticsTime,
   );
   const loadedDraft = draft.loaded;
+  useEffect(() => {
+    restoreAnalyticsTime(draft.loadedTimes);
+  }, [draft.loadedTimes, restoreAnalyticsTime]);
   const templateId = template?.id ?? "";
   // A different test arriving in this same renderer opens its directions once,
   // like the first did. Keyed on the id, so returning from the review page
@@ -200,6 +226,18 @@ const FRQTestRenderer = ({
         });
 
         setHasSubmitted(true);
+        void recordQuestionAttempt({
+          source: {
+            kind: "frq",
+            subject: template.subject,
+            unitId: template.unitId,
+            id: template.id,
+          },
+          template,
+          times: stopAnalyticsTime(),
+          submissionId: submissionRef.id,
+          attemptId: submissionRef.id,
+        });
         setShowSubmissionModal(false);
         setShowTimeUpPopup(false);
 
@@ -233,7 +271,7 @@ const FRQTestRenderer = ({
         setSubmitting(false);
       }
     },
-    [draft, responses, router, template, user],
+    [draft, responses, router, template, user, stopAnalyticsTime],
   );
 
   const formattedTime = formatClock(timer.remaining);

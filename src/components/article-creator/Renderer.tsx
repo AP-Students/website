@@ -12,6 +12,7 @@ import {
 } from "./questionPreviews";
 import type { QuestionFormat } from "@/types/questions";
 import { renderEditorJsToHtml } from "./editorjs-render";
+import type { AnalyticsSource } from "@/lib/analytics/model";
 
 // The preview renders with the same code as the published chapter page, so
 // what an author sees here is exactly what students get. These two are still
@@ -20,6 +21,7 @@ export { decodeEntities, katexMacros } from "./editorjs-render";
 
 const Renderer = (props: {
   content: OutputData;
+  analyticsSource?: AnalyticsSource;
   activityContext?: ArticleQuestionContext;
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -147,6 +149,7 @@ const Renderer = (props: {
             key={questions.length}
             questions={questions}
             instanceId={instanceId}
+            analyticsSource={props.analyticsSource}
             activityContext={props.activityContext}
           />,
         );

@@ -186,7 +186,8 @@ service cloud.firestore {
     }
 
     function isMcqTestState(state) {
-      return state.keys().hasOnly(['answers', 'currentIndex', 'secondsRemaining', 'checked'])
+      return state.keys().hasOnly(['answers', 'currentIndex', 'secondsRemaining', 'checked', 'activeMs'])
+        && (!('activeMs' in state) || (state.activeMs is map && state.activeMs.size() <= 500))
         && state.answers is map && state.answers.size() <= 500
         && (!('checked' in state)
           || (state.checked is list && state.checked.size() <= 500))
@@ -195,7 +196,8 @@ service cloud.firestore {
     }
 
     function isFrqDraftState(state) {
-      return state.keys().hasOnly(['responses'])
+      return state.keys().hasOnly(['responses', 'activeMs'])
+        && (!('activeMs' in state) || (state.activeMs is map && state.activeMs.size() <= 500))
         && state.responses is map && state.responses.size() <= 200;
     }
 

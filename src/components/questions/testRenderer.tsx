@@ -28,6 +28,8 @@ import { toast } from "sonner";
 import clsx from "clsx";
 import { cn } from "@/lib/utils";
 import "katex/dist/katex.min.css";
+import { useQuestionAnalytics } from "@/components/hooks/useQuestionAnalytics";
+import { recordQuestionAttempt } from "@/lib/analytics/client";
 
 interface Props {
   inputQuestions: QuestionFormat[];
@@ -204,6 +206,35 @@ export default function DigitalTestingPage({
   const [showReviewPage, setShowReviewPage] = useState(false);
   const [showCompletionPage, setShowCompletionPage] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
+  const [analyticsPaused, setAnalyticsPaused] = useState(true);
+  const analyticsSource =
+    attemptSource && !adminMode
+      ? {
+          kind: "mcq" as const,
+          subject: attemptSource.subject,
+          unitId: attemptSource.unitId,
+          id: attemptSource.testId,
+        }
+      : undefined;
+  const analytics = useQuestionAnalytics(
+    analyticsSource,
+    String(currentQuestionIndex),
+    !submitted && !showReviewPage && !analyticsPaused && !currentChecked,
+    resume?.state.activeMs,
+  );
+  const readAnalyticsTime = analytics.snapshot;
+  const analyticsEnabled = !!analyticsSource;
+  useEffect(() => {
+    if (!analyticsEnabled) return;
+    const saveTiming = () => {
+      progress.current.activeMs = readAnalyticsTime();
+    };
+    const interval = window.setInterval(saveTiming, 1000);
+    return () => {
+      saveTiming();
+      clearInterval(interval);
+    };
+  }, [readAnalyticsTime, analyticsEnabled]);
   const calculatorButtonRef = useRef<HTMLButtonElement>(null);
 
   const calculatorAllowed = resolveCalculatorPermission(
@@ -231,6 +262,14 @@ export default function DigitalTestingPage({
     if (value && submitted) return;
     setSubmitted(value);
     if (value && !adminMode) {
+      const times = analytics.stop();
+      void recordQuestionAttempt({
+        source: analyticsSource,
+        questions,
+        answers: selectedAnswers,
+        times,
+        attemptId: crypto.randomUUID(),
+      });
       setShowCompletionPage(true);
       // A submitted test isn't in progress any more.
       autosave.finish();
@@ -308,6 +347,7 @@ export default function DigitalTestingPage({
           submitted={submitted}
           timeRemaining={startingSeconds}
           onTimeChange={recordTimeLeft}
+          onAnalyticsPauseChange={setAnalyticsPaused}
           progressSaved={savingProgress && auth.currentUser !== null}
           directions={directions}
           referenceSheetEnabled={referenceSheetEnabled}

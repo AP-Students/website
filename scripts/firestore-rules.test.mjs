@@ -586,7 +586,7 @@ check(
       label: "Unit 2 Test",
       href: "/subject/biology/unit-2-abc/test/u2-test",
       startedAt: submittedAt,
-      state: { answers: { 0: ["B"] }, currentIndex: 1, secondsRemaining: 1740 },
+      state: { answers: { 0: ["B"] }, currentIndex: 1, secondsRemaining: 1740, activeMs: { 0: 24000 } },
     };
     const draftPath = "users/student/inProgress/frq_essay";
     const draft = {
@@ -597,7 +597,7 @@ check(
       label: "Argument Essay",
       href: "/subject/english/unit-3-abc/frq/essay",
       startedAt: submittedAt,
-      state: { responses: { thesis: "<p>Slant rhyme unsettles closure.</p>" } },
+      state: { responses: { thesis: "<p>Slant rhyme unsettles closure.</p>" }, activeMs: { essay: 35000 } },
     };
 
     // What the test autosave and the FRQ draft write.
@@ -647,6 +647,10 @@ check(
       ["empty label", draft, { label: "" }],
       ["answers in a draft", draft, { state: { responses: {}, answers: {} } }],
       ["draft that isn't a map", draft, { state: { responses: "essay" } }],
+      ["draft timing that isn't a map", draft, { state: { responses: {}, activeMs: [] } }],
+      ["oversized draft timing", draft, { state: { responses: {}, activeMs: Object.fromEntries(Array.from({ length: 501 }, (_, i) => [String(i), 1])) } }],
+      ["test timing that isn't a map", practiceTest, { state: { answers: {}, currentIndex: 0, secondsRemaining: 60, activeMs: [] } }],
+      ["oversized test timing", practiceTest, { state: { answers: {}, currentIndex: 0, secondsRemaining: 60, activeMs: Object.fromEntries(Array.from({ length: 501 }, (_, i) => [String(i), 1])) } }],
       [
         "negative question",
         practiceTest,

@@ -55,6 +55,7 @@ export function mcqTestProgress(input: {
     href,
     startedAt,
     state: {
+      ...(state.activeMs ? { activeMs: state.activeMs } : {}),
       answers: { ...state.answers },
       currentIndex: state.currentIndex,
       secondsRemaining: Math.max(0, Math.round(state.secondsRemaining)),
@@ -95,6 +96,7 @@ export function resumeTest(
   const last = test.questions.length - 1;
   return {
     answers,
+    ...(saved.activeMs ? { activeMs: saved.activeMs } : {}),
     currentIndex:
       requestedIndex >= 0 && requestedIndex <= last
         ? requestedIndex
