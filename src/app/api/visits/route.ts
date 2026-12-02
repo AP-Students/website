@@ -24,35 +24,50 @@ function isAlreadyRecorded(error: unknown): boolean {
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin || origin !== new URL(request.url).origin) {
-    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Invalid request origin" },
+      { status: 403 },
+    );
   }
 
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return NextResponse.json({ error: "Expected JSON" }, { status: 415 });
   }
 
-  let body: VisitRequest;
+  let payload: unknown;
   try {
-    body = (await request.json()) as VisitRequest;
+    payload = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return NextResponse.json(
+      { error: "Invalid visit payload" },
+      { status: 400 },
+    );
+  }
+  const body = payload as VisitRequest;
+  const visitorId = body.visitorId;
+  const sessionId = body.sessionId;
+
   if (
-    typeof body.visitorId !== "string" ||
-    typeof body.sessionId !== "string" ||
-    !ID_PATTERN.test(body.visitorId) ||
-    !ID_PATTERN.test(body.sessionId)
+    typeof visitorId !== "string" ||
+    typeof sessionId !== "string" ||
+    !ID_PATTERN.test(visitorId) ||
+    !ID_PATTERN.test(sessionId)
   ) {
-    return NextResponse.json({ error: "Invalid visit identifiers" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid visit identifiers" },
+      { status: 400 },
+    );
   }
 
-  const db = getAdminDb();
-  const sessionRef = db.collection("visitorSessions").doc(hash(body.sessionId));
-
   try {
+    const db = getAdminDb();
+    const sessionRef = db.collection("visitorSessions").doc(hash(sessionId));
     await sessionRef.create({
-      visitorKey: hash(body.visitorId),
+      visitorKey: hash(visitorId),
       startedAt: Timestamp.now(),
       receivedAt: FieldValue.serverTimestamp(),
       schemaVersion: 1,
@@ -64,6 +79,9 @@ export async function POST(request: Request) {
     }
 
     console.error("Unable to record visitor session", error);
-    return NextResponse.json({ error: "Unable to record visit" }, { status: 503 });
+    return NextResponse.json(
+      { error: "Unable to record visit" },
+      { status: 503 },
+    );
   }
 }

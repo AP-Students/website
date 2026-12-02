@@ -16,6 +16,7 @@ import { Ban, ClipboardPen, PencilRuler, ShieldUser, X } from "lucide-react";
 import { getDocs } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { SubjectChecklist, TeamQualifications } from "./TeamQualifications";
+import { authenticatedFetch } from "@/lib/analytics/client";
 
 const apClasses = [...apClassesData.apClasses, "AP Porting"];
 
@@ -73,6 +74,18 @@ const Page = () => {
 
         {/* User management is genuinely admin-only; the grading queue is not. */}
         {user.access === "admin" && <AdminPanel user={user} />}
+        {user.access === "admin" && (
+          <Link
+            href="/admin/visitors"
+            className="mb-4 flex flex-col gap-2 rounded-lg border-4 p-4 shadow-sm hover:border-primary"
+          >
+            <span className="text-xl font-bold">Visitor Analytics</span>
+            <span className="text-sm text-muted-foreground">
+              See anonymous visitor estimates and visit trends by hour, day, and
+              month.
+            </span>
+          </Link>
+        )}
         {canGradeFrqs && (
           <Link
             href="/admin/analytics"
@@ -175,6 +188,27 @@ function AdminPanel({ user }: { user: User }) {
   const [users, setUsers] = useState<User[]>(initialUsers);
   const [searchTermUsers, setSearchTermUsers] = useState<string>("");
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [uniqueVisitorsLifetime, setUniqueVisitorsLifetime] = useState<
+    number | null
+  >(null);
+
+  useEffect(() => {
+    let active = true;
+    void authenticatedFetch("/api/admin/visitors")
+      .then((body) => {
+        const totals = (body as { totals?: { visitorsLifetime?: unknown } })
+          .totals;
+        if (active && typeof totals?.visitorsLifetime === "number") {
+          setUniqueVisitorsLifetime(totals.visitorsLifetime);
+        }
+      })
+      .catch((cause) => {
+        console.error("Failed to fetch unique visitor count:", cause);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setUsers(initialUsers);
@@ -214,13 +248,25 @@ function AdminPanel({ user }: { user: User }) {
           value={searchTermUsers}
           onChange={(e) => setSearchTermUsers(e.target.value)}
         />
-        <div className="mb-2 flex gap-1 tabular-nums">
+        <div className="mb-2 flex flex-wrap gap-x-1 tabular-nums">
           <p>{filteredUsers.length} result(s):</p>
           <p>
             {filteredUsers.filter((u) => u.access === "admin").length} admin,{" "}
             {filteredUsers.filter((u) => u.access === "member").length} member,{" "}
             {filteredUsers.filter((u) => u.access === "user").length} user
           </p>
+          {uniqueVisitorsLifetime !== null && (
+            <p>
+              ·{" "}
+              <Link
+                href="/admin/visitors"
+                className="underline underline-offset-2"
+              >
+                {new Intl.NumberFormat().format(uniqueVisitorsLifetime)} unique
+                visitors (lifetime)
+              </Link>
+            </p>
+          )}
         </div>
         <ul className="class-list grid max-h-60 divide-y overflow-y-auto rounded-md border border-lime-300">
           {!error &&

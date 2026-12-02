@@ -7,13 +7,6 @@ const SESSION_KEY = "fivehive:visit-session";
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 const ACTIVITY_PERSIST_INTERVAL_MS = 15 * 1000;
 
-export const VISIT_SESSION_STARTED_EVENT = "fivehive:visit-session-started";
-
-export type VisitSessionStartedDetail = {
-  visitorId: string;
-  sessionId: string;
-};
-
 type StoredSession = {
   sessionId: string;
   startedAt: number;
@@ -85,25 +78,15 @@ export default function VisitTracker() {
       lastPersistedAt = now;
       saveSession(session);
 
-      const detail: VisitSessionStartedDetail = {
-        visitorId,
-        sessionId: session.sessionId,
-      };
       void fetch("/api/visits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(detail),
+        body: JSON.stringify({ visitorId, sessionId: session.sessionId }),
         credentials: "same-origin",
         keepalive: true,
       }).catch(() => {
         // Visitor tracking must not interrupt or delay site navigation.
       });
-      window.dispatchEvent(
-        new CustomEvent<VisitSessionStartedDetail>(
-          VISIT_SESSION_STARTED_EVENT,
-          { detail },
-        ),
-      );
     };
 
     const recordActivity = () => {
