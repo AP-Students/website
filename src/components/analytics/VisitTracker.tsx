@@ -101,9 +101,12 @@ export default function VisitTracker() {
         return;
       }
 
-      session.lastActivityAt = now;
+      const activeSession = session;
+      if (!activeSession) return;
+
+      activeSession.lastActivityAt = now;
       if (now - lastPersistedAt >= ACTIVITY_PERSIST_INTERVAL_MS) {
-        saveSession(session);
+        saveSession(activeSession);
         lastPersistedAt = now;
       }
     };

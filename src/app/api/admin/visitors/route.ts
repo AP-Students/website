@@ -39,13 +39,13 @@ function localParts(date: Date) {
 }
 
 function dayKeyOffset(todayKey: string, offset: number) {
-  const [year, month, day] = todayKey.split("-").map(Number);
+  const [year = 0, month = 1, day = 1] = todayKey.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + offset));
   return date.toISOString().slice(0, 10);
 }
 
 function monthKeyOffset(todayMonthKey: string, offset: number) {
-  const [year, month] = todayMonthKey.split("-").map(Number);
+  const [year = 0, month = 1] = todayMonthKey.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1 + offset, 1));
   return date.toISOString().slice(0, 7);
 }
@@ -160,7 +160,7 @@ export async function GET(request: Request) {
         ),
         daily: serializeBuckets(dailyBuckets, (key) => key.slice(8)),
         monthly: serializeBuckets(monthlyBuckets, (key) => {
-          const [year, month] = key.split("-").map(Number);
+          const [year = 0, month = 1] = key.split("-").map(Number);
           return new Intl.DateTimeFormat("en-US", {
             month: "short",
             timeZone: "UTC",
