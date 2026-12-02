@@ -240,8 +240,8 @@ function ArticleCreator({ className }: { className?: string }) {
 
       newArticle.data.blocks = updatedDataBlocks;
       // A pasted table saves `stretched: undefined`, and Firestore rejects
-      // the whole chapter over it. Only `data`: `createdAt` is a Date.
-      dropUndefinedFields(newArticle.data);
+      // the whole chapter over it. Only the blocks: `createdAt` is a Date.
+      dropUndefinedFields(newArticle.data.blocks);
       await setDoc(docRef, newArticle);
     } catch (error) {
       console.error("Error saving article:", error);
