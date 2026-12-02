@@ -95,6 +95,16 @@ const ChapterClient = ({
       >
         <Renderer
           content={content.data}
+          analyticsSource={
+            chapter.isPublic === true
+              ? {
+                  kind: "article",
+                  subject: params.slug,
+                  unitId: subject.units[unitIndex]!.id,
+                  id: params.id,
+                }
+              : undefined
+          }
           activityContext={{
             subject: params.slug,
             unitId: subject.units[unitIndex]!.id,

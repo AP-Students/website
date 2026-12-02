@@ -4,12 +4,11 @@ import usePathname from "@/components/client/pathname";
 import FRQFeedbackRenderer from "@/components/frq/feedbackRenderer";
 import type { FRQFeedbackDocument } from "@/components/frq/feedback/types";
 import {
-  getFrqTemplateDocRef,
   getGradedFrqDocRef,
   getSelfGradedFrqDocRef,
 } from "@/lib/firestore/frqRefs";
 import { buildFeedbackDocument } from "@/lib/frq/feedbackDocument";
-import { normalizeFrqTemplate } from "@/lib/frq/template";
+import { loadSubmissionTemplate } from "@/lib/frq/loadSubmissionTemplate";
 import type { GradedFRQSubmission } from "@/types/frq";
 import { getDoc, type DocumentReference } from "firebase/firestore";
 import { useEffect, useState } from "react";
@@ -93,26 +92,13 @@ const Page = () => {
         // The rubric tree lives on the template. Without it there is nothing to
         // show the awarded points against, which is exactly why this page used
         // to fall back to canned AP Human Geography content.
-        const templateSnapshot = await getDoc(
-          getFrqTemplateDocRef(
-            graded.subject,
-            graded.unitId,
-            graded.templateId,
-          ),
-        );
-
-        if (!templateSnapshot.exists()) {
+        const template = await loadSubmissionTemplate(graded);
+        if (!template) {
           setLoadError(
             "The FRQ this grade belongs to no longer exists, so its feedback cannot be shown.",
           );
           return;
         }
-
-        const template = normalizeFrqTemplate(templateSnapshot.data(), {
-          id: templateSnapshot.id,
-          subject: graded.subject,
-          unitId: graded.unitId,
-        });
 
         setFeedbackData(buildFeedbackDocument(graded, template));
         setOverallFeedback(graded.feedback ?? "");

@@ -8,6 +8,7 @@ import {
   type ArticleQuestionContext,
 } from "./custom_questions/QuestionInstance";
 import type { QuestionFormat } from "@/types/questions";
+import type { AnalyticsSource } from "@/lib/analytics/model";
 
 const rootMap = new Map<Element, Root>();
 
@@ -25,10 +26,12 @@ const rootMap = new Map<Element, Root>();
 export default function QuestionsHydrator({
   content,
   containerId,
+  analyticsSource,
   activityContext,
 }: {
   content: OutputData;
   containerId: string;
+  analyticsSource?: AnalyticsSource;
   activityContext?: ArticleQuestionContext;
 }) {
   useEffect(() => {
@@ -36,6 +39,7 @@ export default function QuestionsHydrator({
     if (!container) return;
 
     const instanceIdsLoaded = new Set<string>();
+    const mounted: Element[] = [];
 
     content.blocks.forEach((block) => {
       /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
@@ -67,6 +71,7 @@ export default function QuestionsHydrator({
         `.questions-block-${instanceId}`,
       );
       if (placeholder) {
+        mounted.push(placeholder);
         let root = rootMap.get(placeholder);
         if (!root) {
           root = createRoot(placeholder);
@@ -75,13 +80,25 @@ export default function QuestionsHydrator({
         root.render(
           <QuestionsOutput
             instanceId={instanceId.toString()}
+            analyticsSource={analyticsSource}
             activityContext={activityContext}
           />,
         );
       }
       /* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
     });
-  }, [content, containerId, activityContext]);
+    return () => {
+      // Separate roots must stop their timers/listeners when the article leaves.
+      // Defer unmounting until the parent's commit has finished (also Strict Mode safe).
+      setTimeout(() => {
+        for (const placeholder of mounted)
+          if (!placeholder.isConnected) {
+            rootMap.get(placeholder)?.unmount();
+            rootMap.delete(placeholder);
+          }
+      });
+    };
+  }, [content, containerId, analyticsSource, activityContext]);
 
   return null;
 }

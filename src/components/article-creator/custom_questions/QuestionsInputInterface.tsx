@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import type { QuestionFormat } from "@/types/questions";
+import { withQuestionIds } from "@/lib/analytics/model";
 import {
   Trash,
   CirclePlus,
@@ -34,6 +35,13 @@ const QuestionsInputInterface: React.FC<Props> = ({
   const [error, setError] = useState<string>("");
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean[]>([]);
+  useEffect(() => {
+    if (
+      questions.some((q) => !q.analyticsId) ||
+      new Set(questions.map((q) => q.analyticsId)).size !== questions.length
+    )
+      setQuestions(withQuestionIds(questions));
+  }, [questions, setQuestions]);
 
   useEffect(() => {
     if (collapsed.length === 0 && questions.length > 0) {
@@ -56,6 +64,7 @@ const QuestionsInputInterface: React.FC<Props> = ({
     setQuestions([
       ...questions,
       {
+        analyticsId: crypto.randomUUID(),
         question: {
           value: "",
           files: [],

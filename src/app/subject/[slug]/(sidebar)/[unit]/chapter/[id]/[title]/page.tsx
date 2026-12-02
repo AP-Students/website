@@ -5,6 +5,7 @@ import QuestionsHydrator from "@/components/article-creator/QuestionsHydrator";
 import ChapterScaffold from "./ChapterScaffold";
 import ChapterClient from "./ChapterClient";
 import type { OutputData } from "@editorjs/editorjs";
+import type { AnalyticsSource } from "@/lib/analytics/model";
 
 const CONTAINER_ID = "chapter-article";
 
@@ -55,6 +56,12 @@ export default async function Page({ params }: { params: PageParams }) {
     >
       <ChapterArticle
         data={content.data}
+        analyticsSource={{
+          kind: "article",
+          subject: params.slug,
+          unitId: unit.id,
+          id: params.id,
+        }}
         activityContext={{
           subject: params.slug,
           unitId: unit.id,
@@ -68,9 +75,11 @@ export default async function Page({ params }: { params: PageParams }) {
 /** Server-rendered chapter body + client hydration of interactive question cards. */
 function ChapterArticle({
   data,
+  analyticsSource,
   activityContext,
 }: {
   data: OutputData;
+  analyticsSource: AnalyticsSource;
   activityContext: { subject: string; unitId: string; chapterId: string };
 }) {
   return (
@@ -83,6 +92,7 @@ function ChapterArticle({
       <QuestionsHydrator
         content={data}
         containerId={CONTAINER_ID}
+        analyticsSource={analyticsSource}
         activityContext={activityContext}
       />
     </>

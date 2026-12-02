@@ -7,17 +7,22 @@ import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import SaveButton, { questionTitle } from "@/components/subject/save-button";
 import { correctOptionIds } from "@/lib/questionAnswers";
+import { useQuestionAnalytics } from "@/components/hooks/useQuestionAnalytics";
+import { recordQuestionAttempt } from "@/lib/analytics/client";
+import type { AnalyticsSource } from "@/lib/analytics/model";
 
 interface Props {
   questionInstance: QuestionFormat;
   /** Question block id; enables the Save button. */
   instanceId?: string;
+  analyticsSource?: AnalyticsSource;
   onSubmitAnswers?: (answers: string[]) => void;
 }
 
 const CheckForUnderstanding: React.FC<Props> = ({
   questionInstance,
   instanceId,
+  analyticsSource,
   onSubmitAnswers,
 }) => {
   const isFrq = questionInstance.type === "frq";
@@ -26,6 +31,7 @@ const CheckForUnderstanding: React.FC<Props> = ({
   const [frqAnswer, setFrqAnswer] = useState<string>("");
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [submitted, setSubmitted] = useState<boolean>(false);
+  const analytics = useQuestionAnalytics(analyticsSource, "0", !submitted);
   const correctIds = correctOptionIds(
     questionInstance.options,
     questionInstance.answers,
@@ -47,6 +53,15 @@ const CheckForUnderstanding: React.FC<Props> = ({
   };
 
   const handleSubmit = () => {
+    if (submitted || (!isFrq && !selectedOptions.length)) return;
+    void recordQuestionAttempt({
+      source: analyticsSource,
+      questions: [questionInstance],
+      blockId: instanceId,
+      answers: { 0: selectedOptions },
+      times: analytics.stop(),
+      attemptId: crypto.randomUUID(),
+    });
     // FRQ is self-assessed: submitting (even blank) just reveals the sample answer.
     if (isFrq) {
       setSubmitted(true);
@@ -68,6 +83,7 @@ const CheckForUnderstanding: React.FC<Props> = ({
   };
 
   const handleRetry = () => {
+    analytics.reset();
     setSubmitted(false);
     setSelectedOptions([]);
     setFrqAnswer("");
@@ -75,10 +91,16 @@ const CheckForUnderstanding: React.FC<Props> = ({
   };
 
   return (
-    <div className="max-w-6xl rounded-lg border border-primary bg-primary-foreground p-4">
+    <div
+      ref={analytics.container}
+      className="max-w-6xl rounded-lg border border-primary bg-primary-foreground p-4"
+    >
       <div className="flex items-start gap-2">
         <div className="markdown flex-1 text-xl text-foreground">
-          <RenderContent content={questionInstance.question} origin="question" />
+          <RenderContent
+            content={questionInstance.question}
+            origin="question"
+          />
         </div>
         {instanceId && (
           <SaveButton
@@ -156,7 +178,10 @@ const CheckForUnderstanding: React.FC<Props> = ({
           {!isFrq && questionInstance.explanation.value && (
             <div className="mt-4 rounded-md border border-primary bg-white p-3">
               <strong>Explanation:</strong>
-              <RenderContent content={questionInstance.explanation} origin="explanation" />
+              <RenderContent
+                content={questionInstance.explanation}
+                origin="explanation"
+              />
             </div>
           )}
           <button

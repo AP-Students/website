@@ -73,6 +73,18 @@ const Page = () => {
 
         {/* User management is genuinely admin-only; the grading queue is not. */}
         {user.access === "admin" && <AdminPanel user={user} />}
+        {canGradeFrqs && (
+          <Link
+            href="/admin/analytics"
+            className="mb-4 flex flex-col gap-2 rounded-lg border-4 p-4 shadow-sm hover:border-primary"
+          >
+            <span className="text-xl font-bold">Question Analytics</span>
+            <span className="text-sm text-muted-foreground">
+              Explore accuracy, answer distributions, FRQ scores, and time
+              spent.
+            </span>
+          </Link>
+        )}
 
         {canGradeFrqs && (
           <div className="mb-4 flex flex-col gap-4 rounded-lg border-4 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">

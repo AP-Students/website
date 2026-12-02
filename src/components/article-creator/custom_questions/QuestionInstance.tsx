@@ -3,6 +3,7 @@ import { type QuestionFormat } from "@/types/questions";
 import CheckForUnderstanding from "@/components/questions/checkForUnderstanding";
 import QuizRenderer from "@/components/questions/quizRenderer";
 import QuestionsInputInterface from "./QuestionsInputInterface";
+import type { AnalyticsSource } from "@/lib/analytics/model";
 import { auth } from "@/lib/firebase";
 import { toast } from "sonner";
 
@@ -34,7 +35,9 @@ async function recordArticleAnswers(
     if (!response.ok) throw new Error("Unable to record article answers");
   } catch (error) {
     console.error("Unable to record article question answers", error);
-    toast.error("Couldn't update your problems solved total. Please try again.");
+    toast.error(
+      "Couldn't update your problems solved total. Please try again.",
+    );
   }
 }
 
@@ -105,14 +108,16 @@ export const QuestionsInput: React.FC<{ instanceId: string }> = ({
 
 export const QuestionsOutput: React.FC<{
   instanceId: string;
+  analyticsSource?: AnalyticsSource;
   activityContext?: ArticleQuestionContext;
-}> = ({ instanceId, activityContext }) => {
+}> = ({ instanceId, analyticsSource, activityContext }) => {
   const { questions } = syncedQuestions(instanceId);
 
   return (
     <QuestionsView
       questions={questions}
       instanceId={instanceId}
+      analyticsSource={analyticsSource}
       activityContext={activityContext}
     />
   );
@@ -127,8 +132,9 @@ export const QuestionsOutput: React.FC<{
 export const QuestionsView: React.FC<{
   questions: QuestionFormat[];
   instanceId?: string;
+  analyticsSource?: AnalyticsSource;
   activityContext?: ArticleQuestionContext;
-}> = ({ questions, instanceId, activityContext }) => {
+}> = ({ questions, instanceId, analyticsSource, activityContext }) => {
   const onSubmit = (answers: SubmittedAnswers) => {
     void recordArticleAnswers(activityContext, instanceId, answers);
   };
@@ -139,12 +145,14 @@ export const QuestionsView: React.FC<{
         <CheckForUnderstanding
           questionInstance={questions[0]!}
           instanceId={instanceId}
+          analyticsSource={analyticsSource}
           onSubmitAnswers={(answers) => onSubmit({ 0: answers })}
         />
       ) : questions.length > 1 ? (
         <QuizRenderer
           questions={questions}
           instanceId={instanceId}
+          analyticsSource={analyticsSource}
           onSubmitAnswers={onSubmit}
         />
       ) : null}

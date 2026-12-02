@@ -58,6 +58,7 @@ export function frqDraftDocument(input: {
   href: string;
   startedAt: Timestamp;
   responses: Responses;
+  activeMs?: Record<string, number>;
 }) {
   const { context, label, href, startedAt, responses } = input;
   return {
@@ -68,7 +69,10 @@ export function frqDraftDocument(input: {
     label: (label.trim() || "FRQ").slice(0, 200),
     href,
     startedAt,
-    state: { responses: { ...responses } },
+    state: {
+      responses: { ...responses },
+      ...(input.activeMs ? { activeMs: input.activeMs } : {}),
+    },
   };
 }
 
@@ -207,6 +211,7 @@ const everyFewSeconds: Schedule = (tick, every) => {
  * including clearing it again.
  */
 export function createDraftAutosave(options: {
+  metadata?: () => unknown;
   /** The answers as they stand now. */
   read: () => Responses;
   save: (responses: Responses) => Promise<void>;
@@ -227,7 +232,9 @@ export function createDraftAutosave(options: {
       if (isBlankDraft(responses)) return;
       started = true;
     }
-    const sent = JSON.stringify(responses);
+    const sent = JSON.stringify(
+      options.metadata ? [responses, options.metadata()] : responses,
+    );
     if (sent === lastSaved) return;
     lastSaved = sent;
     save(responses).catch((error) => {

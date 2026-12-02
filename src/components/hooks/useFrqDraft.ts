@@ -27,6 +27,7 @@ import { dashboardDocumentPaths } from "@/types/dashboard";
 import type { FRQTemplate } from "@/types/frq";
 
 interface LoadedDraft {
+  activeMs?: Record<string, number>;
   responses: Responses;
   /** When the saved draft was started, kept across visits. */
   startedAt: Timestamp | null;
@@ -47,7 +48,11 @@ const readLocal = (key: string) => {
 };
 
 /** `start`, plus what was written on this FRQ while signed out. */
-const withGuestAnswers = (templateId: string, uid: string, start: Responses) => {
+const withGuestAnswers = (
+  templateId: string,
+  uid: string,
+  start: Responses,
+) => {
   try {
     return claimGuestDraft(
       window.localStorage,
@@ -77,9 +82,12 @@ export function useFrqDraft(
   template: FRQTemplate | null,
   uid: string | null | undefined,
   responses: Responses,
+  readActiveTime?: () => Record<string, number>,
 ) {
   const [loaded, setLoaded] = useState<LoadedDraft>();
   const latest = useRef(responses);
+  const latestTiming = useRef(readActiveTime);
+  latestTiming.current = readActiveTime;
   useEffect(() => {
     latest.current = responses;
   }, [responses]);
@@ -142,6 +150,7 @@ export function useFrqDraft(
         if (cancelled) return;
         setLoaded({
           responses: claimed(startingDraft(saved, backup)),
+          activeMs: item?.state.activeMs,
           startedAt: item?.startedAt ?? null,
           saveToServer: true,
         });
@@ -187,6 +196,7 @@ export function useFrqDraft(
     const ref = doc(db, draftPath);
     const firstStarted = startedAt ?? Timestamp.now();
     const controller = createDraftAutosave({
+      metadata: () => latestTiming.current?.(),
       read: () => latest.current,
       save: async (saved) => {
         await setDoc(ref, {
@@ -196,6 +206,7 @@ export function useFrqDraft(
             href,
             startedAt: firstStarted,
             responses: saved,
+            activeMs: latestTiming.current?.(),
           }),
           updatedAt: serverTimestamp(),
         });
@@ -221,6 +232,7 @@ export function useFrqDraft(
   return useMemo(
     () => ({
       loaded: loaded?.responses,
+      loadedTimes: loaded?.activeMs,
       noteEdit: () => {
         edited.current = true;
       },

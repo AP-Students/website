@@ -1,0 +1,16 @@
+.analytics-page {
+  --primary: 32 92% 54%;
+  --ring: 32 92% 54%;
+}
+
+/* Math follows the surrounding analytics text in links, details, and dark mode. */
+.analytics-results .custom-katex .katex,
+.analytics-results .custom-katex .katex * {
+  color: inherit;
+}
+
+.analytics-results .katex .frac-line,
+.analytics-results .katex .overline-line,
+.analytics-results .katex .underline-line {
+  border-color: currentColor !important;
+}

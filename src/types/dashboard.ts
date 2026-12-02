@@ -165,6 +165,7 @@ export interface InProgressItem {
 }
 
 export interface McqTestState {
+  activeMs?: Record<string, number>;
   answers: Record<number, string[]>;
   currentIndex: number;
   secondsRemaining: number;
@@ -177,6 +178,7 @@ export interface McqTestState {
 }
 
 export interface FrqDraftState {
+  activeMs?: Record<string, number>;
   responses: Record<string, string>;
 }
 

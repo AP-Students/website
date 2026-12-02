@@ -3,11 +3,10 @@
 import FRQGradingRenderer from "@/components/frq/gradingRenderer";
 import { useUser } from "@/components/hooks/UserContext";
 import {
-  getFrqTemplateDocRef,
   getUngradedFrqDocRef,
   getGradedFrqDocRef,
 } from "@/lib/firestore/frqRefs";
-import { normalizeFrqTemplate } from "@/lib/frq/template";
+import { loadSubmissionTemplate } from "@/lib/frq/loadSubmissionTemplate";
 import type { FRQTemplate, GradableFRQSubmission } from "@/types/frq";
 import { getDoc } from "firebase/firestore";
 import { useEffect, useState } from "react";
@@ -95,23 +94,7 @@ const Page = ({ params }: PageProps) => {
 
         // The rubric being graded against lives on the template, not on the
         // submission, so both have to be in hand before grading can start.
-        const templateSnapshot = await getDoc(
-          getFrqTemplateDocRef(
-            loadedSubmission.subject,
-            loadedSubmission.unitId,
-            loadedSubmission.templateId,
-          ),
-        );
-
-        setTemplate(
-          templateSnapshot.exists()
-            ? normalizeFrqTemplate(templateSnapshot.data(), {
-                id: templateSnapshot.id,
-                subject: loadedSubmission.subject,
-                unitId: loadedSubmission.unitId,
-              })
-            : null,
-        );
+        setTemplate(await loadSubmissionTemplate(loadedSubmission));
       } catch (error) {
         console.error("Error loading FRQ submission:", error);
 

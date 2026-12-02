@@ -52,6 +52,16 @@ const isSitePath = (value: unknown): value is string =>
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 
+const readActiveMs = (value: unknown): Record<string, number> | undefined =>
+  isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, number] =>
+            isCount(entry[1]) && entry[1] <= 604800000,
+        ),
+      )
+    : undefined;
+
 function readMcqTestState(value: unknown): McqTestState | null {
   if (!isRecord(value) || !isRecord(value.answers)) return null;
   const { answers, currentIndex, secondsRemaining } = value;
@@ -75,6 +85,9 @@ function readMcqTestState(value: unknown): McqTestState | null {
     answers: read,
     currentIndex,
     secondsRemaining,
+    ...(readActiveMs(value.activeMs)
+      ? { activeMs: readActiveMs(value.activeMs) }
+      : {}),
     ...(checked.length ? { checked } : {}),
   };
 }
@@ -85,7 +98,12 @@ function readFrqDraftState(value: unknown): FrqDraftState | null {
   return Object.values(responses).every(
     (response) => typeof response === "string",
   )
-    ? { responses: responses as Record<string, string> }
+    ? {
+        responses: responses as Record<string, string>,
+        ...(readActiveMs(value.activeMs)
+          ? { activeMs: readActiveMs(value.activeMs) }
+          : {}),
+      }
     : null;
 }
 

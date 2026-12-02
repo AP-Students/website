@@ -6,11 +6,15 @@ import { RenderContent } from "@/components/article-creator/custom_questions/Ren
 import { Textarea } from "@/components/ui/textarea";
 import SaveButton, { questionTitle } from "@/components/subject/save-button";
 import { correctOptionIds } from "@/lib/questionAnswers";
+import { useQuestionAnalytics } from "@/components/hooks/useQuestionAnalytics";
+import { recordQuestionAttempt } from "@/lib/analytics/client";
+import type { AnalyticsSource } from "@/lib/analytics/model";
 
 interface QuizRendererProps {
   questions: QuestionFormat[];
   /** Question block id; enables the Save button. */
   instanceId?: string;
+  analyticsSource?: AnalyticsSource;
   onSubmitAnswers?: (answers: Answers) => void;
 }
 
@@ -19,12 +23,18 @@ type Answers = Record<number, string[]>;
 const QuizRenderer: React.FC<QuizRendererProps> = ({
   questions,
   instanceId,
+  analyticsSource,
   onSubmitAnswers,
 }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
   const [answers, setAnswers] = useState<Answers>({});
   const [showResults, setShowResults] = useState<boolean>(false);
   const [score, setScore] = useState<number>(0);
+  const analytics = useQuestionAnalytics(
+    analyticsSource,
+    String(currentQuestionIndex),
+    !showResults,
+  );
 
   const questionInstance = questions[currentQuestionIndex]!;
   const isFrq = questionInstance.type === "frq";
@@ -65,6 +75,15 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   };
 
   const handleSubmitTest = (): void => {
+    if (showResults) return;
+    void recordQuestionAttempt({
+      source: analyticsSource,
+      questions,
+      blockId: instanceId,
+      answers,
+      times: analytics.stop(),
+      attemptId: crypto.randomUUID(),
+    });
     const submittedAnswers = Object.fromEntries(
       questions.map((_, index) => [
         index,
@@ -99,7 +118,10 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   };
 
   return (
-    <div className="max-w-6xl rounded-lg border border-primary bg-primary-foreground p-4 md:p-6 lg:p-8">
+    <div
+      ref={analytics.container}
+      className="max-w-6xl rounded-lg border border-primary bg-primary-foreground p-4 md:p-6 lg:p-8"
+    >
       <div className="inline-block rounded-2xl bg-primary px-2.5 py-0.5 text-lg font-medium tabular-nums text-zinc-50">
         {!showResults && `${currentQuestionIndex + 1}/${questions.length}`}
         {showResults &&
@@ -109,7 +131,10 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
       </div>
       <div className="flex items-start gap-2">
         <div className="markdown flex-1 text-xl text-foreground">
-          <RenderContent content={questionInstance.question} origin="question" />
+          <RenderContent
+            content={questionInstance.question}
+            origin="question"
+          />
         </div>
         {instanceId && (
           <SaveButton
@@ -145,18 +170,19 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
             <button
               key={option.id}
               className={`rounded-md border px-2 text-left shadow transition-colors
-            ${showResults
-                  ? isAnswerCorrect(option.id)
-                    ? answers[currentQuestionIndex]?.includes(option.id)
-                      ? "border-green-700 bg-green-300"
-                      : "border-green-700 bg-green-100"
-                    : answers[currentQuestionIndex]?.includes(option.id)
-                      ? "border-red-700 bg-red-300"
-                      : "border-gray-300 bg-white"
+            ${
+              showResults
+                ? isAnswerCorrect(option.id)
+                  ? answers[currentQuestionIndex]?.includes(option.id)
+                    ? "border-green-700 bg-green-300"
+                    : "border-green-700 bg-green-100"
                   : answers[currentQuestionIndex]?.includes(option.id)
-                    ? "border-blue-500 bg-blue-100"
+                    ? "border-red-700 bg-red-300"
                     : "border-gray-300 bg-white"
-                }
+                : answers[currentQuestionIndex]?.includes(option.id)
+                  ? "border-blue-500 bg-blue-100"
+                  : "border-gray-300 bg-white"
+            }
             `}
               onClick={() => handleSelectOption(option.id)}
               disabled={showResults}
@@ -183,7 +209,10 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
       {showResults && !isFrq && questionInstance.explanation.value && (
         <div className="mt-4 rounded-md border border-primary bg-white p-3">
           <strong>Explanation:</strong>
-          <RenderContent content={questionInstance.explanation} origin="explanation" />
+          <RenderContent
+            content={questionInstance.explanation}
+            origin="explanation"
+          />
         </div>
       )}
 

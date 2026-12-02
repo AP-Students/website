@@ -20,6 +20,10 @@ export interface Option {
 }
 
 export interface QuestionFormat {
+  /** Stable identity within its source; versioned separately for analytics. */
+  analyticsId?: string;
+  /** Optional author-supplied skill tag shown in analytics question details. */
+  skill?: string;
   question: QuestionInput; // What the question is
   type: "mcq" | "multi-answer" | "frq"; // Type of question - mcq (1 choice), multi-answer (multiple choices), or frq (free response)
   options: Option[]; // Answer options (used for mcq/multi-answer; ignored for frq)
