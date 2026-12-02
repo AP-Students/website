@@ -33,22 +33,32 @@ function rowNumber(key: string): number {
 }
 
 /**
- * Deletes every object key whose value is `undefined`, in place, at any depth.
- * Firestore rejects the whole write over a single one ("Unsupported field
- * value: undefined"), and EditorJS tools emit them: a table pasted from
- * Google Docs or Word saves `stretched: undefined`, because the table tool's
- * paste handler rebuilds its data without that field.
+ * Removes every `undefined` value, in place, at any depth. Firestore rejects
+ * the whole write over a single one ("Unsupported field value: undefined"),
+ * and EditorJS tools emit them: a table pasted from Google Docs or Word saves
+ * `stretched: undefined`, and can leave missing cells in its rows.
  *
- * Only for plain JSON-like data such as EditorJS blocks; it walks into any
+ * Object keys holding `undefined` are deleted. Array items that are
+ * `undefined`, and holes in sparse arrays, are removed. Missing table cells
+ * become `""` instead, so the table keeps its shape.
+ *
+ * Only for plain JSON-like data such as EditorJS output; it walks into any
  * object, so don't hand it Dates or Firestore sentinels.
  */
 export function dropUndefinedFields(value: unknown): void {
   if (Array.isArray(value)) {
-    value.forEach(dropUndefinedFields);
+    // Backwards, so removing an item doesn't skip the next one. A plain loop,
+    // not forEach: forEach skips holes, and Firestore rejects those too.
+    for (let index = value.length - 1; index >= 0; index--) {
+      if (value[index] === undefined) value.splice(index, 1);
+      else dropUndefinedFields(value[index]);
+    }
     return;
   }
 
   if (!value || typeof value !== "object") return;
+
+  emptyMissingTableCells(value);
 
   const record = value as Record<string, unknown>;
   for (const key of Object.keys(record)) {
@@ -56,6 +66,27 @@ export function dropUndefinedFields(value: unknown): void {
       delete record[key];
     } else {
       dropUndefinedFields(record[key]);
+    }
+  }
+}
+
+/**
+ * Sets every `undefined` cell of a table block to `""`. Handles rows as an
+ * array and as the `{ row0: [...] }` map `processTable` saves.
+ */
+function emptyMissingTableCells(value: object): void {
+  const block = value as { type?: unknown; data?: { content?: unknown } };
+  if (block.type !== "table") return;
+  const content = block.data?.content;
+  if (!content || typeof content !== "object") return;
+
+  const rows = Array.isArray(content)
+    ? (content as unknown[])
+    : Object.values(content as Record<string, unknown>);
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    for (let index = 0; index < row.length; index++) {
+      if (row[index] === undefined) row[index] = "";
     }
   }
 }
