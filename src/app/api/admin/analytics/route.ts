@@ -38,14 +38,20 @@ export async function GET(request: Request) {
     if (!params.has("source")) {
       const sources = await catalog();
       const recorded = await readAll(db.collection("analyticsSources"), 10000);
-      for (const d of recorded)
-        if (!sources.some((s) => s.key === d.id))
+      const seen = new Set(sources.map((s) => s.key));
+      for (const d of recorded) {
+        const source = parseSource(d.data().source as unknown);
+        const key = sourceKey(source);
+        if (!seen.has(key)) {
+          seen.add(key);
           sources.push({
-            key: d.id,
-            source: parseSource(d.data().source as unknown),
+            key,
+            source,
             label: String(d.data().label),
             published: false,
           });
+        }
+      }
       return NextResponse.json(
         { sources, startedAt },
         { headers: { "Cache-Control": "private, no-store" } },
