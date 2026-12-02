@@ -2,7 +2,7 @@
 
 Open `/admin/analytics` from the admin dashboard. The server permits only `admin`, `member`, and `grader` roles. Raw analytics records have no client read or write grants.
 
-Filters appear in sequence: content type, then set or article, then attempt/date/version options. Questions and previous/next navigation follow numerical order. Compact result rows use gray for unanswered submitted responses, red for incorrect choices, and green for correct responses, in that order. No class roster or not-submitted count is inferred. Question details show aggregate option/score counts, answer checks, topics, and source metadata; student names and usernames are not returned or displayed.
+Filters appear in sequence: subject, then content type, then set or article, then attempt/date/version options. Questions and previous/next navigation follow numerical order. Compact result rows use gray for unanswered submitted responses, red for incorrect choices, and green for correct responses, in that order. No class roster or not-submitted count is inferred. Question details show aggregate option/score counts, answer checks, topics, and source metadata; student names and usernames are not returned or displayed.
 
 ## Metrics and storage
 
