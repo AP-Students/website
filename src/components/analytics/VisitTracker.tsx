@@ -12,7 +12,6 @@ export const VISIT_SESSION_STARTED_EVENT = "fivehive:visit-session-started";
 export type VisitSessionStartedDetail = {
   visitorId: string;
   sessionId: string;
-  startedAt: string;
 };
 
 type StoredSession = {
@@ -89,8 +88,16 @@ export default function VisitTracker() {
       const detail: VisitSessionStartedDetail = {
         visitorId,
         sessionId: session.sessionId,
-        startedAt: new Date(now).toISOString(),
       };
+      void fetch("/api/visits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(detail),
+        credentials: "same-origin",
+        keepalive: true,
+      }).catch(() => {
+        // Visitor tracking must not interrupt or delay site navigation.
+      });
       window.dispatchEvent(
         new CustomEvent<VisitSessionStartedDetail>(
           VISIT_SESSION_STARTED_EVENT,
