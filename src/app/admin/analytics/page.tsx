@@ -10,6 +10,7 @@ import QuestionResults, {
   percent,
 } from "@/components/admin/analytics/QuestionResults";
 import { authenticatedFetch } from "@/lib/analytics/client";
+import { findCourse } from "@/lib/dashboard/subjects";
 import {
   canViewAnalytics,
   type AnalyticsSource,
@@ -37,6 +38,7 @@ export default function AnalyticsPage() {
   const allowed = canViewAnalytics(user?.access);
   const [sources, setSources] = useState<Source[]>([]);
   const [selected, setSelected] = useState("");
+  const [subject, setSubject] = useState("");
   const [kind, setKind] = useState("");
   const [mode, setMode] = useState("first");
   const [grading, setGrading] = useState("official");
@@ -62,6 +64,13 @@ export default function AnalyticsPage() {
       .formatToParts(date ? new Date(`${date}T12:00:00Z`) : new Date())
       .find((p) => p.type === "timeZoneName")?.value ?? zone;
   const source = sources.find((s) => s.key === selected);
+  const subjects = useMemo(
+    () =>
+      [...new Set(sources.map((s) => s.source.subject))]
+        .map((slug) => ({ slug, name: findCourse(slug)?.name ?? slug }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [sources],
+  );
   const query = useMemo(
     () =>
       source
@@ -84,7 +93,10 @@ export default function AnalyticsPage() {
     );
   }, []);
   useEffect(() => {
-    if (source) setKind(source.source.kind);
+    if (source) {
+      setSubject(source.source.subject);
+      setKind(source.source.kind);
+    }
   }, [source]);
   useEffect(() => {
     if (!allowed) return;
@@ -161,6 +173,10 @@ export default function AnalyticsPage() {
     setVersion("current");
     setError("");
   };
+  const changeSubject = (value: string) => {
+    setSubject(value);
+    changeKind("");
+  };
   if (loading)
     return (
       <p className="p-8" role="status">
@@ -228,28 +244,52 @@ export default function AnalyticsPage() {
           className="rounded-xl border bg-background shadow-sm"
         >
           <div
-            className={`grid gap-5 p-5 sm:p-6 ${kind ? "sm:grid-cols-[220px_minmax(0,1fr)]" : "sm:max-w-sm"}`}
+            className={`grid gap-5 p-5 sm:p-6 ${kind ? "sm:grid-cols-2 lg:grid-cols-[200px_200px_minmax(0,1fr)]" : subject ? "sm:grid-cols-2" : "sm:max-w-sm"}`}
           >
             <label className="min-w-0 text-xs font-semibold text-muted-foreground">
               <span className="mr-2 inline-flex size-5 items-center justify-center rounded-full bg-orange-50 text-[10px] text-primary dark:bg-orange-950 dark:text-primary">
                 1
               </span>
-              Content type
+              Subject
               <select
+                aria-label="Subject"
                 className={control}
-                value={kind}
-                onChange={(e) => changeKind(e.target.value)}
+                value={subject}
+                onChange={(e) => changeSubject(e.target.value)}
+                disabled={catalogBusy}
               >
-                <option value="">Choose content type</option>
-                <option value="mcq">MCQ sets</option>
-                <option value="article">Article questions</option>
-                <option value="frq">FRQ sets</option>
+                <option value="">
+                  {catalogBusy ? "Loading subjects…" : "Choose a subject"}
+                </option>
+                {subjects.map((s) => (
+                  <option key={s.slug} value={s.slug}>
+                    {s.name}
+                  </option>
+                ))}
               </select>
             </label>
-            {kind && (
+            {subject && (
               <label className="min-w-0 text-xs font-semibold text-muted-foreground">
                 <span className="mr-2 inline-flex size-5 items-center justify-center rounded-full bg-orange-50 text-[10px] text-primary dark:bg-orange-950 dark:text-primary">
                   2
+                </span>
+                Content type
+                <select
+                  className={control}
+                  value={kind}
+                  onChange={(e) => changeKind(e.target.value)}
+                >
+                  <option value="">Choose content type</option>
+                  <option value="mcq">MCQ sets</option>
+                  <option value="article">Article questions</option>
+                  <option value="frq">FRQ sets</option>
+                </select>
+              </label>
+            )}
+            {subject && kind && (
+              <label className="min-w-0 text-xs font-semibold text-muted-foreground">
+                <span className="mr-2 inline-flex size-5 items-center justify-center rounded-full bg-orange-50 text-[10px] text-primary dark:bg-orange-950 dark:text-primary">
+                  3
                 </span>
                 {kind === "article" ? "Article" : "Question set"}
                 <select
@@ -265,7 +305,10 @@ export default function AnalyticsPage() {
                       : `Choose ${kind === "article" ? "an article" : "a question set"}`}
                   </option>
                   {sources
-                    .filter((s) => s.source.kind === kind)
+                    .filter(
+                      (s) =>
+                        s.source.subject === subject && s.source.kind === kind,
+                    )
                     .map((s) => (
                       <option key={s.key} value={s.key}>
                         {s.label}

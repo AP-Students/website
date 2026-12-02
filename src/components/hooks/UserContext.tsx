@@ -1,5 +1,12 @@
-import React, { createContext, useState, useEffect, useContext } from "react";
-import { getUser } from "./users";
+import React, {
+  createContext,
+  useState,
+  useEffect,
+  useContext,
+  useRef,
+  useCallback,
+} from "react";
+import { clearUserCache, getUser } from "./users";
 import type { User } from "@/types/user";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
@@ -23,31 +30,44 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchUser = async () => {
+  const latestRequest = useRef(0);
+  const invalidateRequests = useCallback(() => {
+    ++latestRequest.current;
+  }, []);
+  const fetchUser = useCallback(async () => {
+    const request = ++latestRequest.current;
     try {
       setLoading(true);
       setError(null);
       const fetchedUser = await getUser();
+      if (request !== latestRequest.current) return;
       setUser(fetchedUser);
-      setLoading(false);
-    } catch (err) {
-      setUser(null);
-      setLoading(false);
+    } catch {
+      if (request === latestRequest.current) setUser(null);
+    } finally {
+      if (request === latestRequest.current) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, () => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (!firebaseUser) {
+        invalidateRequests();
+        clearUserCache();
+        setUser(null);
+        setError(null);
+        setLoading(false);
+        return;
+      }
+      setUser(null);
       void fetchUser();
     });
 
-    fetchUser().catch((error) => {
-      console.error("Error fetching user:", error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      invalidateRequests();
+      unsubscribe();
+    };
+  }, [fetchUser, invalidateRequests]);
 
   const updateUser = async () => {
     await fetchUser();
