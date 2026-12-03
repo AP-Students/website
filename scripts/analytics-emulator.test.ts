@@ -50,7 +50,14 @@ void test(
           chapters: [
             { id: "article", title: "Article practice", isPublic: true },
           ],
-          tests: [{ id: "test", name: "Analytics Test", isPublic: true }],
+          tests: [
+            { id: "test", name: "Analytics Test", isPublic: true },
+            { id: "test", name: "Previous test name", isPublic: true },
+          ],
+          // Old single-test fields may remain after migration. The pointed-to
+          // placeholder is not a second question set.
+          test: true,
+          testId: "legacy-empty",
           frqs: [{ id: "frq", title: "Analytics FRQ", isPublic: true }],
         },
       ],
@@ -115,6 +122,10 @@ void test(
       questions: [question],
       time: 600,
     });
+    await db.doc(`subjects/${subject}/units/${unitId}/tests/legacy-empty`).set({
+      isPublic: true,
+      questions: [],
+    });
     const hash = (value: unknown) =>
       createHash("sha256").update(canonical(value)).digest("hex");
     const version = hash(mcqVersionContent(question));
@@ -167,6 +178,26 @@ void test(
         `/api/admin/analytics?${new URLSearchParams({ source: JSON.stringify(s), zone: "America/Chicago", ...extra }).toString()}`,
       );
     const initialSummary = (await stats(source)).body;
+    assert.equal(initialSummary.label, "Analytics Test");
+    assert.equal((initialSummary.rows as unknown[]).length, 1);
+    const sourceCatalog = await request("/api/admin/analytics");
+    const mcqEntries = (
+      sourceCatalog.body.sources as {
+        source: AnalyticsSource;
+        label: string;
+      }[]
+    ).filter(
+      (entry) =>
+        entry.source.kind === "mcq" && entry.source.subject === subject,
+    );
+    assert.deepEqual(
+      mcqEntries.map((entry) => entry.source.id),
+      ["test"],
+    );
+    assert.equal(
+      mcqEntries[0]!.label,
+      `${subject} · Analytics Unit · Analytics Test`,
+    );
     assert.equal(initialSummary.accuracy, 0);
     assert.doesNotMatch(
       JSON.stringify(initialSummary),

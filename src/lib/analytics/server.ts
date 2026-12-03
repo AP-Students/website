@@ -188,6 +188,7 @@ export async function catalog() {
     label: string;
     published: boolean;
   }[] = [];
+  const seen = new Set<string>();
   // Subject metadata already lists the curriculum. Avoid loading every question
   // document just to populate a dropdown; the selected source is loaded separately.
   type Entry = {
@@ -209,9 +210,13 @@ export async function catalog() {
     const units = subject.data().units as Unit[] | undefined;
     for (const unit of Array.isArray(units) ? units : []) {
       if (typeof unit.id !== "string" || unit.id.includes("/")) continue;
-      const tests = [...(unit.tests ?? [])];
-      if (unit.test && unit.testId && !tests.some((t) => t.id === unit.testId))
-        tests.push({ id: unit.testId, name: "Unit Test" });
+      // An explicit modern list supersedes legacy single-test metadata,
+      // including an empty list after its final set has been removed.
+      const tests = Array.isArray(unit.tests)
+        ? unit.tests
+        : unit.test && unit.testId
+          ? [{ id: unit.testId, name: "Unit Test" }]
+          : [];
       const groups: [AnalyticsSource["kind"], Entry[]][] = [
         ["mcq", tests],
         ["article", unit.chapters ?? []],
@@ -231,8 +236,11 @@ export async function catalog() {
             unitId: unit.id,
             id: entry.id,
           };
+          const key = sourceKey(source);
+          if (seen.has(key)) continue;
+          seen.add(key);
           results.push({
-            key: sourceKey(source),
+            key,
             source,
             label: `${subject.id} · ${unit.title ?? unit.id} · ${entry.name ?? entry.title ?? entry.id}`,
             published: entry.isPublic !== false,

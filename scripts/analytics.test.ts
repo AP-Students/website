@@ -393,6 +393,144 @@ const next = {
       }),
   },
 };
+async function catalogForUnits(units: unknown[]) {
+  const docs = [{ id: "biology", data: () => ({ units }) }];
+  const query = {
+    orderBy: () => query,
+    limit: () => query,
+    get: async () => ({ docs, size: docs.length }),
+  };
+  const server = routeModule("../src/lib/analytics/server.ts", {
+    "node:crypto": { createHash },
+    "firebase-admin/firestore": { FieldPath: { documentId: () => "id" } },
+    "../firebase-admin": { getAdminDb: () => ({ collection: () => query }) },
+    "../frq/template": {},
+    "./model": { canonical },
+  }) as unknown as {
+    catalog: () => Promise<
+      {
+        key: string;
+        source: { kind: string; unitId: string; id: string };
+        label: string;
+      }[]
+    >;
+  };
+  return server.catalog();
+}
+void test("analytics catalog prefers modern MCQ metadata over stale legacy test references", async () => {
+  const sources = await catalogForUnits([
+    {
+      id: "modern",
+      title: "Modern",
+      tests: [{ id: "current", name: "Current set" }],
+      test: true,
+      testId: "legacy-copy",
+    },
+    { id: "removed", tests: [], test: true, testId: "deleted-test" },
+    { id: "legacy", test: true, testId: "single-test" },
+  ]);
+  assert.deepEqual(
+    Array.from(sources, (s) => `${s.source.unitId}/${s.source.id}`),
+    ["modern/current", "legacy/single-test"],
+  );
+});
+void test("catalog lists each source once while keeping distinct sets and units separate", async () => {
+  const sources = await catalogForUnits([
+    {
+      id: "unit-a",
+      title: "Unit A",
+      tests: [
+        { id: "test-a", name: "Current name" },
+        { id: "test-a", name: "Previous name" },
+        { id: "test-b", name: "Current name" },
+      ],
+    },
+    {
+      id: "unit-a",
+      title: "Old Unit A",
+      tests: [{ id: "test-a", name: "Old name" }],
+    },
+    {
+      id: "unit-b",
+      title: "Unit B",
+      tests: [{ id: "test-a", name: "Current name" }],
+    },
+  ]);
+  assert.equal(sources.length, 3);
+  assert.equal(new Set(sources.map((s) => s.key)).size, 3);
+  assert.equal(sources[0]!.label, "biology · Unit A · Current name");
+});
+void test("recorded analytics sources are deduplicated by source identity rather than document ID or title", async () => {
+  const source = {
+    kind: "mcq",
+    subject: "biology",
+    unitId: "unit",
+    id: "current",
+  };
+  const sourceKey = (s: typeof source) =>
+    createHash("sha256")
+      .update(canonical([s.kind, s.subject, s.unitId, s.id]))
+      .digest("hex");
+  const current = {
+    key: sourceKey(source),
+    source,
+    label: "Current name",
+    published: true,
+  };
+  const recorded = [
+    { id: "old-storage-id", data: () => ({ source, label: "Old name" }) },
+    {
+      id: "another-storage-id",
+      data: () => ({ source, label: "Another name" }),
+    },
+    {
+      id: "archived",
+      data: () => ({
+        source: { ...source, id: "separate-test" },
+        label: "Current name",
+      }),
+    },
+    {
+      id: "other-subject",
+      data: () => ({
+        source: { ...source, subject: "chemistry" },
+        label: "Current name",
+      }),
+    },
+  ];
+  const route = routeModule("../src/app/api/admin/analytics/route.ts", {
+    "next/server": next,
+    "firebase-admin/firestore": { Timestamp: class {} },
+    "@/lib/server/activityRequest": {
+      requireUser: async () => ({ uid: "staff" }),
+    },
+    "@/lib/firebase-admin": {
+      getAdminDb: () => ({
+        doc: (path: string) => ({
+          get: async () => ({
+            data: () => (path.startsWith("users/") ? { access: "admin" } : {}),
+          }),
+        }),
+        collection: () => ({}),
+      }),
+    },
+    "@/lib/analytics/model": { canViewAnalytics },
+    "@/lib/analytics/server": {
+      catalog: async () => [current],
+      readAll: async () => recorded,
+      parseSource: (value: unknown) => value,
+      sourceKey,
+    },
+  });
+  const response = await route.GET!(new Request("http://localhost"));
+  assert.equal(response.status, 200);
+  const result = (await response.json()) as { sources: (typeof current)[] };
+  assert.equal(result.sources.length, 3);
+  assert.equal(result.sources[0]!.label, "Current name");
+  assert.equal(result.sources[0]!.published, true);
+  assert.equal(new Set(result.sources.map((s) => sourceKey(s.source))).size, 3);
+  assert.ok(result.sources.every((s) => s.key === sourceKey(s.source)));
+});
 void test("FRQ grading and feedback still load their template when analytics is unavailable", async () => {
   for (const page of ["frq-grading", "frq-feedback"]) {
     let templateReads = 0;
