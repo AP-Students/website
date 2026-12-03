@@ -383,7 +383,7 @@ const FRQTestRenderer = ({
     <SubmissionModal
       submitting={submitting}
       signedIn={Boolean(user)}
-      returnPath={pathname}
+      returnPath={pathname ?? "/"}
       onDownload={() =>
         downloadResponsesAsPdf({ testName, questions, responses })
       }
