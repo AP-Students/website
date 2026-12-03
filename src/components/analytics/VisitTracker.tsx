@@ -55,11 +55,25 @@ function readSession(): StoredSession | null {
   }
 }
 
-function saveSession(session: StoredSession): void {
+function saveSession(session: StoredSession): boolean {
   try {
+    const storedSession = readSession();
+    if (
+      storedSession &&
+      ((storedSession.sessionId !== session.sessionId &&
+        session.startedAt - storedSession.lastActivityAt <
+          SESSION_TIMEOUT_MS) ||
+        (storedSession.sessionId === session.sessionId &&
+          storedSession.lastActivityAt > session.lastActivityAt))
+    ) {
+      return false;
+    }
+
     window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    return true;
   } catch {
     // Tracking remains optional if browser storage is disabled.
+    return true;
   }
 }
 
@@ -70,18 +84,22 @@ export default function VisitTracker() {
     let lastPersistedAt = 0;
 
     const startSession = (now: number) => {
-      session = {
+      const newSession: StoredSession = {
         sessionId: createId(),
         startedAt: now,
         lastActivityAt: now,
       };
       lastPersistedAt = now;
-      saveSession(session);
+      if (!saveSession(newSession)) {
+        session = readSession() ?? session;
+        return;
+      }
+      session = newSession;
 
       void fetch("/api/visits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visitorId, sessionId: session.sessionId }),
+        body: JSON.stringify({ visitorId, sessionId: newSession.sessionId }),
         credentials: "same-origin",
         keepalive: true,
       }).catch(() => {
@@ -91,6 +109,16 @@ export default function VisitTracker() {
 
     const recordActivity = () => {
       const now = Date.now();
+      const storedSession = readSession();
+      if (
+        storedSession &&
+        (!session ||
+          storedSession.lastActivityAt >= session.lastActivityAt ||
+          storedSession.startedAt > session.startedAt)
+      ) {
+        session = storedSession;
+      }
+
       const isExpired =
         !session ||
         now < session.lastActivityAt ||
@@ -114,9 +142,20 @@ export default function VisitTracker() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         recordActivity();
-      } else if (session) {
-        session.lastActivityAt = Date.now();
-        saveSession(session);
+      } else {
+        const storedSession = readSession();
+        if (
+          storedSession &&
+          (!session ||
+            storedSession.lastActivityAt >= session.lastActivityAt ||
+            storedSession.startedAt > session.startedAt)
+        ) {
+          session = storedSession;
+        }
+        if (session) {
+          session.lastActivityAt = Date.now();
+          saveSession(session);
+        }
       }
     };
 

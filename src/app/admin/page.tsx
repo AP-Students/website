@@ -194,12 +194,12 @@ function AdminPanel({ user }: { user: User }) {
 
   useEffect(() => {
     let active = true;
-    void authenticatedFetch("/api/admin/visitors")
+    void authenticatedFetch("/api/admin/visitors/count")
       .then((body) => {
-        const totals = (body as { totals?: { visitorsLifetime?: unknown } })
-          .totals;
-        if (active && typeof totals?.visitorsLifetime === "number") {
-          setUniqueVisitorsLifetime(totals.visitorsLifetime);
+        const visitorsLifetime = (body as { visitorsLifetime?: unknown })
+          .visitorsLifetime;
+        if (active && typeof visitorsLifetime === "number") {
+          setUniqueVisitorsLifetime(visitorsLifetime);
         }
       })
       .catch((cause) => {
