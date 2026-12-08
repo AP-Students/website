@@ -1,0 +1,64 @@
+{
+  "version": "fivehive-quality/1",
+  "publicationPolicy": "dashboard-only",
+  "qualityPolicy": "advisory",
+  "rules": [
+    {
+      "code": "CONTROL_CHARACTER",
+      "pattern": "[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f\\ufffd]",
+      "confidence": "confirmed",
+      "message": "Unexpected control or replacement character; compare the source before repair."
+    },
+    {
+      "code": "ESCAPED_HTML",
+      "pattern": "&lt;/?(?:br|p|div|span|b|i|u|strong|em|table|tr|td|th)(?:&gt;|[ >])",
+      "message": "Possibly extra-escaped HTML. Literal markup examples may be intentional."
+    },
+    {
+      "code": "UNSUPPORTED_TIKZ",
+      "pattern": "\\\\begin\\{tikzpicture\\}",
+      "confidence": "confirmed",
+      "message": "Raw TikZ needs a supported, source-faithful representation."
+    },
+    {
+      "code": "DUPLICATE_RATIONALE",
+      "pattern": "([A-Z] is (?:in)?correct\\.)\\s*\\1",
+      "message": "A rationale label appears twice consecutively; compare with the source."
+    },
+    {
+      "code": "JAMMED_RATIONALE",
+      "pattern": "[A-D]is(?:in)?correct\\.",
+      "message": "Possible missing spaces in a rationale label."
+    },
+    {
+      "code": "JAMMED_CREDIT",
+      "pattern": "[A-Za-z0-9.]Image Source",
+      "message": "Possible missing space before the figure credit."
+    },
+    {
+      "code": "RAW_MARKDOWN",
+      "pattern": "(?:^|\\n)\\s*#{1,6}\\s+",
+      "message": "Possible unconverted Markdown heading; literal examples may be intentional."
+    },
+    {
+      "code": "DOUBLED_MATH_COMMAND",
+      "pattern": "(?<!\\\\)\\\\\\\\(?:left|right|langle|rangle|sqrt|dfrac|frac|sin|cos|tan|lim|vec|hat|ce)\\b",
+      "message": "A doubled command escape can parse as a line break followed by letters. Compare the decoded JSON expression with the source; preserve genuine array row breaks."
+    },
+    {
+      "code": "JAMMED_SENTENCE",
+      "pattern": "[.!?][A-Z][a-z]|\\?[A-D]\\.\\)",
+      "message": "Possible missing space between sentences or a prompt and answer label; inspect abbreviations before changing."
+    },
+    {
+      "code": "RATIONALE_PUNCTUATION",
+      "pattern": "\\b[A-D] is (?:in)?correct,\\s|\\b[A-D] is (?:in)?correct\\.\\s+[a-z]",
+      "message": "Rationale punctuation or capitalization needs comparison with the source."
+    },
+    {
+      "code": "STRAY_MATH_MARKER",
+      "pattern": "[)\\]}]@(?![\\w.])",
+      "message": "Possible stray math marker outside a supported delimiter; check literal examples."
+    }
+  ]
+}

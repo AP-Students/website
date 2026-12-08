@@ -46,6 +46,7 @@ async function recordArticleAnswers(
 export const syncedQuestions = (instanceId: string) => {
   const storageKey = `questions_${instanceId}`;
   const [questions, setQuestions] = useState<QuestionFormat[]>(() => {
+    if (typeof window === "undefined") return [];
     const savedQuestions = localStorage.getItem(storageKey);
     return savedQuestions
       ? (JSON.parse(savedQuestions) as QuestionFormat[])

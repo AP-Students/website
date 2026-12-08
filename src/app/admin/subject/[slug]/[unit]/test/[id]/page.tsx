@@ -30,10 +30,11 @@ const Page = () => {
   const pathname = usePathname() ?? "";
 
   const { user } = useUser();
-  const instanceId = pathname.split("/").slice(-4).join("_");
-  const subject = instanceId.split("_")[0]!;
-  const unitId = instanceId.split("_")[1]!;
-  const testId = instanceId.split("_")[3]!;
+  const pathParts = pathname.split("/").slice(-4).map(decodeURIComponent);
+  const instanceId = pathParts.join("_");
+  const subject = pathParts[0]!;
+  const unitId = pathParts[1]!;
+  const testId = pathParts[3]!;
 
   const [minutes, setMinutes] = useState<number>(22);
   const [seconds, setSeconds] = useState<number>(40);
@@ -56,6 +57,7 @@ const Page = () => {
   const [showReferenceSheetPreview, setShowReferenceSheetPreview] =
     useState<boolean>(false);
 
+  const [loadError, setLoadError] = useState(false);
   const [testLoading, setTestLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -72,8 +74,7 @@ const Page = () => {
           testId,
         );
 
-        const docSnap = await getDoc(docRef);
-        let data = docSnap.data() as Partial<UnitTest> | undefined;
+        let data = (await getDoc(docRef)).data() as Partial<UnitTest> | undefined;
 
         if (!data) {
           const testData = {
@@ -95,7 +96,7 @@ const Page = () => {
         const questions = data.questions;
 
         setDirections(
-          data.directions
+          typeof data.directions === "string" && data.directions.length > 0
             ? data.directions
             : "Read each passage and question carefully, and then choose the best answer to the question based on the passage(s). All questions in this section are multiple-choice with four answer choices. Each question has a single best answer.",
         );
@@ -127,6 +128,7 @@ const Page = () => {
         setTestLoading(false);
       }
     })().catch((error) => {
+      setLoadError(true);
       console.error("Error fetching questions:", error);
     });
   }, [subject, unitId, instanceId, setQuestions, user, testId]);
@@ -134,6 +136,7 @@ const Page = () => {
   const draft = useMemo(
     () => ({
       questions,
+      testName,
       minutes,
       seconds,
       directions,
@@ -145,6 +148,7 @@ const Page = () => {
     }),
     [
       questions,
+      testName,
       minutes,
       seconds,
       directions,
@@ -203,6 +207,7 @@ const Page = () => {
     enabled: !testLoading,
   });
 
+  if (loadError) return <p role="alert">Could not load this test. Reload to retry.</p>;
   // User auth
   if (
     user &&

@@ -10,6 +10,8 @@ import { db } from "@/lib/firebase";
 import { loadUnitFrqs } from "@/lib/firestore/frqListing";
 import { collection, doc, getDoc, onSnapshot } from "firebase/firestore";
 import { useUser } from "@/components/hooks/UserContext";
+import { localFirebase } from "@/lib/firebase-routing";
+import { canViewPorting } from "@/lib/portingVisibility";
 
 export default function Layout({
   children,
@@ -20,7 +22,7 @@ export default function Layout({
     slug: string;
   };
 }) {
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
 
   const [subject, setSubject] = useState<Subject | null>(null);
   const [completedChapterIds, setCompletedChapterIds] = useState<Set<string>>(
@@ -28,22 +30,20 @@ export default function Layout({
   );
 
   useEffect(() => {
-    if (user === undefined) return;
+    if (userLoading) return;
+    let active = true;
 
     const fetchSubject = async () => {
+      setSubject(null);
       try {
-        const isAuthorized =
-          user &&
-          (user.access === "admin" ||
-            user.access === "member" ||
-            user.access === "grader");
-        if (params.slug === "porting" && !isAuthorized) {
-          return;
-        }
         const docRef = doc(db, "subjects", params.slug);
         const docSnap = await getDoc(docRef);
+        if (!active) return;
         if (docSnap.exists()) {
           const subjectData = docSnap.data() as Subject;
+          if (params.slug === "porting" && !canViewPorting(user?.access, subjectData.isPublic, localFirebase)) {
+            return;
+          }
 
           const canPreview =
             user?.access === "admin" || user?.access === "member";
@@ -58,9 +58,11 @@ export default function Layout({
             })),
           );
 
+          if (!active) return;
           setSubject({ ...subjectData, units: unitsWithFrqs });
         }
       } catch (error) {
+        if (!active) return;
         console.error("Error fetching subject data:", error);
       }
     };
@@ -68,7 +70,8 @@ export default function Layout({
     fetchSubject().catch((error) => {
       console.error(error);
     });
-  }, [params.slug, user]);
+    return () => { active = false; };
+  }, [params.slug, user, userLoading]);
 
   useEffect(() => {
     if (!user) {

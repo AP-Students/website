@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "@/app/admin/subject/link";
 import { ArrowLeft, Save, Plus } from "lucide-react";
 import { useUser } from "@/components/hooks/UserContext";
@@ -13,6 +13,8 @@ import {
   getDocs,
   serverTimestamp,
   writeBatch,
+  runTransaction,
+  type Transaction,
 } from "firebase/firestore";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +35,16 @@ import {
 } from "@/lib/firestore/frqRefs";
 import { writeFrqWithListing } from "@/lib/firestore/frqListing";
 import { rebuildUnitFrqListing, toFrqListingEntry } from "@/lib/frq/listing";
+
+// FRQs have their own listing transaction. Track the fields that the
+// subject editor itself replaces, including publications in another tab.
+function listingVersion(units: Unit[], subject?: Partial<Subject>) {
+  return JSON.stringify([subject?.title, subject?.hasUnit0, subject?.calculatorDefault, subject?.referenceSheets, units.map(unit => [
+    unit.id, unit.title,
+    unit.chapters?.map(item => [item.id, item.title, item.isPublic]),
+    unit.tests?.map(item => [item.id, item.name, item.isPublic]),
+  ])]);
+}
 
 const translator = short(short.constants.flickrBase58);
 
@@ -80,6 +92,7 @@ const emptyData: Subject = {
 export default function Page({ params }: { params: { slug: string } }) {
   const { user, error, setError, setLoading } = useUser();
   const [subjectTitle, setSubjectTitle] = useState<string>("");
+  const savedListing = useRef(listingVersion([]));
   const [units, setUnits] = useState<Unit[]>([]);
   const [referenceSheets, setReferenceSheets] = useState<ReferenceSheet[]>([]);
   const [frqTemplates, setFrqTemplates] = useState<FRQTemplate[]>([]);
@@ -105,7 +118,33 @@ export default function Page({ params }: { params: { slug: string } }) {
 
         if (subjectSnapshot.exists()) {
           const fetchedSubject = subjectSnapshot.data() as Subject;
-          const fetchedUnits = fetchedSubject.units || [];
+          savedListing.current = listingVersion(fetchedSubject.units ?? [], fetchedSubject);
+          const fetchedUnits = await Promise.all((fetchedSubject.units ?? []).map(async unit => {
+            if (Array.isArray(unit.chapters)) return unit;
+            // Missing listings are not proof of deletion. Recover the chapters
+            // before autosave compares the listing to the stored documents.
+            const unitRef = doc(subjectRef, "units", unit.id);
+            const [stored, chapters] = await Promise.all([
+              getDoc(unitRef), getDocs(collection(unitRef, "chapters")),
+            ]);
+            const details = stored.data() as Partial<Unit> | undefined;
+            return {
+              ...unit,
+              title: unit.title ?? details?.title ?? unit.id,
+              chapters: [...chapters.docs].sort((a, b) => {
+                const order = details?.chapters?.map(item => item.id) ?? [];
+                const rank = (id: string) => order.includes(id) ? order.indexOf(id) : order.length;
+                return rank(a.id) - rank(b.id);
+              }).map(chapter => {
+                const data = chapter.data() as Unit["chapters"][number];
+                const listing = details?.chapters?.find(item => item.id === chapter.id);
+                return {
+                  id: chapter.id, title: listing?.title ?? data.title ?? chapter.id,
+                  isPublic: data.isPublic === true,
+                };
+              }),
+            };
+          }));
 
           setSubjectTitle(fetchedSubject.title);
           setUnits(fetchedUnits);
@@ -570,6 +609,7 @@ export default function Page({ params }: { params: { slug: string } }) {
       await writeBatchObj.commit();
 
       setSubjectTitle(DEFAULT_PORTING_SUBJECT.title);
+      savedListing.current = listingVersion(DEFAULT_PORTING_SUBJECT.units, DEFAULT_PORTING_SUBJECT);
       setUnits(DEFAULT_PORTING_SUBJECT.units);
       autosave.reset({
         ...draft,
@@ -590,12 +630,7 @@ export default function Page({ params }: { params: { slug: string } }) {
   // Neither the listing in `units` nor `frqTemplates` will do: both were loaded
   // with the page, so an FRQ renamed or published since — in another tab, or in
   // the FRQ editor — would have that change rolled back by this save.
-  const withLatestFrqListings = async (unitsToSave: Unit[]) => {
-    const storedSubject = await getDoc(doc(db, "subjects", params.slug));
-    const storedUnits = storedSubject.exists()
-      ? ((storedSubject.data() as Subject).units ?? [])
-      : [];
-
+  const withLatestFrqListings = async (unitsToSave: Unit[], storedUnits: Unit[]) => {
     return Promise.all(
       unitsToSave.map(async (unit) => {
         try {
@@ -627,126 +662,133 @@ export default function Page({ params }: { params: { slug: string } }) {
   // would not be usable.
   const saveSubject = async (subjectDraft: Subject) => {
     try {
-      const subjectToSave: Subject = {
-        ...subjectDraft,
-        units: await withLatestFrqListings(subjectDraft.units),
-      };
+      const subjectRef = doc(db, "subjects", params.slug);
+      const expected = savedListing.current;
+      await runTransaction(db, async transaction => {
+        const stored = await transaction.get(subjectRef);
+        const storedUnits = (stored.data() as Subject | undefined)?.units ?? [];
+        if (listingVersion(storedUnits, stored.data() as Subject | undefined) !== expected) {
+          throw new Error("The course changed in another tab. Reload before saving to preserve newer content.");
+        }
+        await writeSubject(transaction, {
+          ...subjectDraft,
+          units: await withLatestFrqListings(subjectDraft.units, storedUnits),
+        });
+      });
+      savedListing.current = listingVersion(subjectDraft.units, subjectDraft);
+    } catch (error) {
+      console.error("Error saving:", error);
+      throw error;
+    }
+  };
 
-      const batch = writeBatch(db);
+  const writeSubject = async (batch: Transaction, subjectToSave: Subject) => {
+    // 1. Save the main subject doc
+    batch.set(doc(db, "subjects", params.slug), subjectToSave);
 
-      // 1. Save the main subject doc
-      batch.set(doc(db, "subjects", params.slug), subjectToSave);
+    // 1b. Remove units that were deleted locally. The loop below only visits
+    // units that still exist, so a deleted unit previously kept its document
+    // and every chapter, test, and FRQ underneath it. The orphaned FRQs are
+    // the visible symptom: they stay readable at their old URL and keep
+    // appearing in the grading queue's template lookups.
+    const unitsCollectionRef = collection(
+      db,
+      "subjects",
+      params.slug,
+      "units",
+    );
+    const existingUnitsSnap = await getDocs(unitsCollectionRef);
+    const localUnitIds = new Set(subjectToSave.units.map((u) => u.id));
 
-      // 1b. Remove units that were deleted locally. The loop below only visits
-      // units that still exist, so a deleted unit previously kept its document
-      // and every chapter, test, and FRQ underneath it. The orphaned FRQs are
-      // the visible symptom: they stay readable at their old URL and keep
-      // appearing in the grading queue's template lookups.
-      const unitsCollectionRef = collection(
+    for (const unitDoc of existingUnitsSnap.docs) {
+      if (localUnitIds.has(unitDoc.id)) {
+        continue;
+      }
+
+      for (const subcollection of ["chapters", "tests", "frqs"]) {
+        const staleDocs = await getDocs(
+          collection(unitDoc.ref, subcollection),
+        );
+
+        staleDocs.forEach((staleDoc) => {
+          batch.delete(staleDoc.ref);
+        });
+      }
+
+      batch.delete(unitDoc.ref);
+    }
+
+    // 2. For each Unit, update or create the unit doc, then manage sub-collections
+    for (const unit of subjectToSave.units) {
+      // Set (upsert) the Unit itself
+      batch.set(doc(db, "subjects", params.slug, "units", unit.id), unit);
+
+      // ----- Chapters -----
+      const chapterCollectionRef = collection(
         db,
         "subjects",
         params.slug,
         "units",
+        unit.id,
+        "chapters",
       );
-      const existingUnitsSnap = await getDocs(unitsCollectionRef);
-      const localUnitIds = new Set(subjectToSave.units.map((u) => u.id));
 
-      for (const unitDoc of existingUnitsSnap.docs) {
-        if (localUnitIds.has(unitDoc.id)) {
-          continue;
+      // a) Fetch all existing chapters in Firestore
+      const existingChaptersSnap = await getDocs(chapterCollectionRef);
+
+      // b) Build a set of local chapter IDs so we know what should exist
+      const localChapterIds = new Set(unit.chapters.map((c) => c.id));
+
+      // c) For each chapter in Firestore, if it's NOT in our local data, delete it
+      existingChaptersSnap.forEach((chapterDoc) => {
+        if (!localChapterIds.has(chapterDoc.id)) {
+          batch.delete(chapterDoc.ref);
         }
+      });
 
-        for (const subcollection of ["chapters", "tests", "frqs"]) {
-          const staleDocs = await getDocs(
-            collection(unitDoc.ref, subcollection),
-          );
-
-          staleDocs.forEach((staleDoc) => {
-            batch.delete(staleDoc.ref);
-          });
-        }
-
-        batch.delete(unitDoc.ref);
+      // d) Now, upsert all chapters from our local data
+      for (const chapter of unit.chapters) {
+        const chapterDocRef = doc(chapterCollectionRef, chapter.id);
+        batch.set(chapterDocRef, chapter, { merge: true });
       }
 
-      // 2. For each Unit, update or create the unit doc, then manage sub-collections
-      for (const unit of subjectToSave.units) {
-        // Set (upsert) the Unit itself
-        batch.set(doc(db, "subjects", params.slug, "units", unit.id), unit);
-
-        // ----- Chapters -----
-        const chapterCollectionRef = collection(
+      // ----- Tests -----
+      if (unit.tests) {
+        const testsCollectionRef = collection(
           db,
           "subjects",
           params.slug,
           "units",
           unit.id,
-          "chapters",
+          "tests",
         );
 
-        // a) Fetch all existing chapters in Firestore
-        const existingChaptersSnap = await getDocs(chapterCollectionRef);
+        // a) Fetch all existing tests in Firestore
+        const existingTestsSnap = await getDocs(testsCollectionRef);
 
-        // b) Build a set of local chapter IDs so we know what should exist
-        const localChapterIds = new Set(unit.chapters.map((c) => c.id));
+        // b) Build a set of local test IDs
+        const localTestIds = new Set(unit.tests.map((t) => t.id));
 
-        // c) For each chapter in Firestore, if it's NOT in our local data, delete it
-        existingChaptersSnap.forEach((chapterDoc) => {
-          if (!localChapterIds.has(chapterDoc.id)) {
-            batch.delete(chapterDoc.ref);
+        // c) Delete any Firestore test that is no longer in our local data
+        existingTestsSnap.forEach((testDoc) => {
+          if (!localTestIds.has(testDoc.id)) {
+            batch.delete(testDoc.ref);
           }
         });
 
-        // d) Now, upsert all chapters from our local data
-        for (const chapter of unit.chapters) {
-          const chapterDocRef = doc(chapterCollectionRef, chapter.id);
-          batch.set(chapterDocRef, chapter, { merge: true });
-        }
-
-        // ----- Tests -----
-        if (unit.tests) {
-          const testsCollectionRef = collection(
-            db,
-            "subjects",
-            params.slug,
-            "units",
-            unit.id,
-            "tests",
+        // d) Upsert all tests from our local data
+        for (const test of unit.tests) {
+          const testDocRef = doc(testsCollectionRef, test.id);
+          batch.set(
+            testDocRef,
+            { name: test.name, isPublic: test.isPublic ?? false },
+            { merge: true },
           );
-
-          // a) Fetch all existing tests in Firestore
-          const existingTestsSnap = await getDocs(testsCollectionRef);
-
-          // b) Build a set of local test IDs
-          const localTestIds = new Set(unit.tests.map((t) => t.id));
-
-          // c) Delete any Firestore test that is no longer in our local data
-          existingTestsSnap.forEach((testDoc) => {
-            if (!localTestIds.has(testDoc.id)) {
-              batch.delete(testDoc.ref);
-            }
-          });
-
-          // d) Upsert all tests from our local data
-          for (const test of unit.tests) {
-            const testDocRef = doc(testsCollectionRef, test.id);
-            batch.set(
-              testDocRef,
-              { name: test.name, isPublic: test.isPublic ?? false },
-              { merge: true },
-            );
-          }
         }
-
-        // If you still have single-test logic (unit.test / unit.testId),
-        // you'd have to decide how to handle that (like the multi-test approach).
       }
 
-      // 3. Commit the batch
-      await batch.commit();
-    } catch (error) {
-      console.error("Error saving:", error);
-      throw error;
+      // If you still have single-test logic (unit.test / unit.testId),
+      // you'd have to decide how to handle that (like the multi-test approach).
     }
   };
 

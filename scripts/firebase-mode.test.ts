@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { adminEmulatorHosts } from "../src/lib/firebase-admin-emulators.js";
 import { demoFirebaseConfig, firebaseConfigForMode, firestoreDocumentsBase, usesFirebaseEmulators } from "../src/lib/firebase-mode.js";
+
+test("Admin SDK storage uses the local emulator alongside auth and Firestore", () => {
+  assert.deepEqual(adminEmulatorHosts({}), {
+    FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
+    FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
+    FIREBASE_STORAGE_EMULATOR_HOST: "127.0.0.1:9199",
+    STORAGE_EMULATOR_HOST: "http://127.0.0.1:9199",
+  });
+  assert.throws(() => adminEmulatorHosts({ FIREBASE_STORAGE_EMULATOR_HOST: "wrong-host:9199" }), /must match firebase.emulator.json/);
+  assert.throws(() => adminEmulatorHosts({ STORAGE_EMULATOR_HOST: "https://storage.googleapis.com" }), /must match firebase.emulator.json/);
+});
 
 for (const [mode, flag, expected] of [
   ["development", "true", true],

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, memo } from "react";
+import React, { useState, useEffect, memo } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -74,10 +74,10 @@ function UnitComponent({
   // For adding new chapter
   const [newChapterTitle, setNewChapterTitle] = useState<string>("");
 
-  // Local copies
-  const [chapters, setChapters] = useState<Chapter[]>(unit.chapters);
-  const [chaptersAutoAnimateParent, enableAnimations] = useAutoAnimate();
-  const [tests, setTests] = useState<UnitTest[]>(unit.tests ?? []);
+  useEffect(() => setLocalUnitTitle(unit.title), [unit.title]);
+  const chapters = unit.chapters ?? [];
+  const [chaptersAutoAnimateParent] = useAutoAnimate();
+  const tests = unit.tests ?? [];
 
   /**********************************************
    *      UPDATE PARENT
@@ -118,7 +118,6 @@ function UnitComponent({
       title: newChapterTitle.trim(),
     };
     const updatedChapters = [...chapters, newChapter];
-    setChapters(updatedChapters);
     setNewChapterTitle("");
 
     const updatedUnit: Unit = {
@@ -138,7 +137,6 @@ function UnitComponent({
     )
       return;
     const updatedChapters = chapters.filter((c) => c.id !== chapterId);
-    setChapters(updatedChapters);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -153,7 +151,6 @@ function UnitComponent({
     const updatedChapters = chapters.map((ch) =>
       ch.id === chapterId ? { ...ch, title: newTitle } : ch,
     );
-    setChapters(updatedChapters);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -168,7 +165,6 @@ function UnitComponent({
     const updatedChapters = chapters.map((ch) =>
       ch.id === chapterId ? { ...ch, isPublic } : ch,
     );
-    setChapters(updatedChapters);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -188,7 +184,6 @@ function UnitComponent({
     updatedChapters[chapterIndex] = updatedChapters[chapterIndex - 1]!;
     updatedChapters[chapterIndex - 1] = temp!;
 
-    setChapters(updatedChapters);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -206,7 +201,6 @@ function UnitComponent({
     updatedChapters[chapterIndex] = updatedChapters[chapterIndex + 1]!;
     updatedChapters[chapterIndex + 1] = temp!;
 
-    setChapters(updatedChapters);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -228,7 +222,6 @@ function UnitComponent({
         "Read each passage and question carefully, and then choose the best answer to the question based on the passage(s).  All questions in this section are multiple-choice with four answer choices. Each question has a single best answer.",
     };
     const updatedTests = [...tests, newT];
-    setTests(updatedTests);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -243,7 +236,6 @@ function UnitComponent({
     const updatedTests = tests.map((t) =>
       t.id === testId ? { ...t, name: newName } : t,
     );
-    setTests(updatedTests);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -262,7 +254,6 @@ function UnitComponent({
     )
       return;
     const updatedTests = tests.filter((t) => t.id !== testId);
-    setTests(updatedTests);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -277,7 +268,6 @@ function UnitComponent({
     const updatedTests = tests.map((t) =>
       t.id === testId ? { ...t, isPublic } : t,
     );
-    setTests(updatedTests);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -297,7 +287,6 @@ function UnitComponent({
     updatedTests[testIndex] = updatedTests[testIndex - 1]!;
     updatedTests[testIndex - 1] = temp!;
 
-    setTests(updatedTests);
 
     const updatedUnit: Unit = {
       ...unit,
@@ -315,7 +304,6 @@ function UnitComponent({
     updatedTests[testIndex] = updatedTests[testIndex + 1]!;
     updatedTests[testIndex + 1] = temp!;
 
-    setTests(updatedTests);
 
     const updatedUnit: Unit = {
       ...unit,

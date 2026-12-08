@@ -9,6 +9,7 @@ import {
 } from "./custom_questions/QuestionInstance";
 import type { QuestionFormat } from "@/types/questions";
 import type { AnalyticsSource } from "@/lib/analytics/model";
+import { observeMathOverflow } from "./mathOverflow";
 
 const rootMap = new Map<Element, Root>();
 
@@ -37,6 +38,7 @@ export default function QuestionsHydrator({
   useEffect(() => {
     const container = document.getElementById(containerId);
     if (!container) return;
+    const stopMath = observeMathOverflow(container);
 
     const instanceIdsLoaded = new Set<string>();
     const mounted: Element[] = [];
@@ -88,6 +90,7 @@ export default function QuestionsHydrator({
       /* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
     });
     return () => {
+      stopMath();
       // Separate roots must stop their timers/listeners when the article leaves.
       // Defer unmounting until the parent's commit has finished (also Strict Mode safe).
       setTimeout(() => {

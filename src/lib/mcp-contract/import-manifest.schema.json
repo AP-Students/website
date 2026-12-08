@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contentType",
+    "destination",
+    "metadata",
+    "source"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "fivehive-import/1" },
+    "contentType": { "enum": ["chapter", "test", "frq"] },
+    "destination": {
+      "type": "object",
+      "required": ["subjectSlug", "unitId", "mode"],
+      "properties": {
+        "subjectSlug": { "type": "string" },
+        "unitId": { "type": "string" },
+        "mode": { "enum": ["create", "update"] },
+        "contentId": { "type": ["string", "null"] },
+        "baseRevisionId": { "type": ["string", "null"] }
+      }
+    },
+    "metadata": { "type": "object" },
+    "source": {
+      "type": "object",
+      "required": ["snapshotId", "documentId", "snapshotHash"]
+    },
+    "assetBindings": { "type": "array" },
+    "sourceMap": { "type": "array" },
+    "resolutions": { "type": "array" }
+  },
+  "additionalProperties": true
+}

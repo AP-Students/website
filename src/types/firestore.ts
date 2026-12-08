@@ -4,6 +4,8 @@ import type { CalculatorPermission, CalculatorType } from "@/lib/calculator";
 
 export type Subject = {
   title: string;
+  /** Explicit local publication of the otherwise staff-only porting subject. */
+  isPublic?: boolean;
   units: Unit[];
   /** Course-wide calculator default; individual sets and questions may override it. */
   calculatorDefault?: CalculatorPermission;
