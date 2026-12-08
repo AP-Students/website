@@ -11,9 +11,40 @@ type VisitRequest = {
 };
 
 const ID_PATTERN = /^[a-zA-Z0-9-]{16,64}$/;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 30;
+const RATE_LIMIT_MAX_CLIENTS = 10_000;
+const visitRateLimits = new Map<string, { count: number; resetAt: number }>();
+
+const BOT_USER_AGENT =
+  /bot\b|crawler|spider|slurp|headless|curl\/|wget\/|python-requests|httpclient|scrapy|facebookexternalhit|preview|monitoring|uptime/i;
 
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
+
+function getClientKey(request: Request): string | null {
+  const ip =
+    request.headers.get("x-real-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",", 1)[0]?.trim();
+  return ip ? hash(ip) : null;
+}
+
+function isRateLimited(clientKey: string, now: number): boolean {
+  let entry = visitRateLimits.get(clientKey);
+  if (!entry || entry.resetAt <= now) {
+    if (visitRateLimits.size >= RATE_LIMIT_MAX_CLIENTS) {
+      for (const [key, value] of visitRateLimits) {
+        if (value.resetAt <= now || visitRateLimits.size >= RATE_LIMIT_MAX_CLIENTS) {
+          visitRateLimits.delete(key);
+        }
+      }
+    }
+    entry = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+    visitRateLimits.set(clientKey, entry);
+  }
+  entry.count += 1;
+  return entry.count > RATE_LIMIT_MAX_REQUESTS;
+}
 
 function isAlreadyRecorded(error: unknown): boolean {
   if (!error || typeof error !== "object" || !("code" in error)) return false;
@@ -22,6 +53,10 @@ function isAlreadyRecorded(error: unknown): boolean {
 }
 
 export async function POST(request: Request) {
+  if (BOT_USER_AGENT.test(request.headers.get("user-agent") ?? "")) {
+    return NextResponse.json({ recorded: false, skipped: true });
+  }
+
   const origin = request.headers.get("origin");
   if (!origin || origin !== new URL(request.url).origin) {
     return NextResponse.json(
@@ -32,6 +67,14 @@ export async function POST(request: Request) {
 
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return NextResponse.json({ error: "Expected JSON" }, { status: 415 });
+  }
+
+  const clientKey = getClientKey(request);
+  if (clientKey && isRateLimited(clientKey, Date.now())) {
+    return NextResponse.json(
+      { error: "Too many visit requests" },
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
   }
 
   let payload: unknown;
