@@ -129,18 +129,18 @@ export async function GET(request: Request) {
         .get(),
     ]);
 
-    const dailyDocuments = new Map(
-      dailySnapshots.map((snapshot) => [
-        snapshot.id,
-        snapshot.exists ? (snapshot.data() as StatsDoc) : undefined,
-      ]),
-    );
-    const monthlyDocuments = new Map(
-      monthlySnapshots.map((snapshot) => [
-        snapshot.id,
-        snapshot.exists ? (snapshot.data() as StatsDoc) : undefined,
-      ]),
-    );
+    const dailyDocuments = new Map<string, StatsDoc>();
+    for (const snapshot of dailySnapshots) {
+      if (snapshot.exists) {
+        dailyDocuments.set(snapshot.id, snapshot.data() as StatsDoc);
+      }
+    }
+    const monthlyDocuments = new Map<string, StatsDoc>();
+    for (const snapshot of monthlySnapshots) {
+      if (snapshot.exists) {
+        monthlyDocuments.set(snapshot.id, snapshot.data() as StatsDoc);
+      }
+    }
 
     const hourDistribution = HOUR_KEYS.map((hourKey) => ({
       key: hourKey,

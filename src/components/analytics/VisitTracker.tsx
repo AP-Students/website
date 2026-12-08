@@ -153,7 +153,9 @@ export default function VisitTracker() {
           session = storedSession;
         }
         if (session) {
-          session.lastActivityAt = Date.now();
+          // Persist the last real activity timestamp. Becoming hidden during a
+          // tab switch or reload is not activity and must not reset the idle
+          // timeout.
           saveSession(session);
         }
       }
