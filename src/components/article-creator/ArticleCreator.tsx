@@ -1,4 +1,5 @@
 "use client";
+import { redirectManagedImport } from "@/lib/managedImport";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { type OutputData } from "@editorjs/editorjs";
 import Editor, { type EditorHandle } from "./Editor";
@@ -126,6 +127,8 @@ function ArticleCreator({ className }: { className?: string }) {
           chapter,
         );
         const docSnap = await getDoc(docRef);
+        const managed = docSnap.data() as { revisionManaged?: boolean; mcpImportId?: string } | undefined;
+        if (redirectManagedImport(managed, true)) return;
         const articleData = docSnap.data() as ArticleData | undefined;
         const editorData = articleData?.data;
         setAuthor(articleData?.author ?? "");

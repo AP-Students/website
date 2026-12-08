@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
-import { NextRequest, NextResponse } from "next/server";
-import { authenticate, jsonError } from "@/lib/mcpApi";
+import { type NextRequest, NextResponse } from "next/server";
+import { authenticate, jsonError, requireScopedCourse } from "@/lib/mcpApi";
 import { getAdminDb } from "@/lib/mcpAdmin";
 import { validateMcpSchema } from "@/lib/mcpSchema";
+import { qualityDiagnostics } from "@/lib/mcpQuality";
+import { restoreChapterTables } from "@/lib/chapter-tables";
 
 function validateContent(type: string, content: unknown): { code: string; severity: "blocking"; message: string }[] {
   const diagnostics: { code: string; severity: "blocking"; message: string }[] = [];
@@ -26,8 +28,13 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const auth = await authenticate(request); if (auth instanceof NextResponse) return auth;
   const ref = getAdminDb().doc(`mcpImports/${params.id}`); const snap = await ref.get(); const data = snap.data();
   if (!snap.exists || !data || data.ownerUid !== auth.uid) return jsonError(404, "IMPORT_NOT_FOUND", "Import not found.");
-  const diagnostics = validateContent(data.contentType, data.content);
-  diagnostics.push(...validateMcpSchema(data.contentType, data.content));
-  await ref.update({ diagnostics, validatedAt: new Date(), state: diagnostics.length ? "needs-attention" : "draft" });
-  return NextResponse.json({ valid: diagnostics.length === 0, diagnostics });
+  const destination = data.destination as { subjectSlug?: string };
+  const denied = requireScopedCourse(auth, destination.subjectSlug ?? "");
+  if (denied) return denied;
+  const latestRevisionId = String(data.latestRevisionId ?? params.id);
+  const revision = (await getAdminDb().doc(`contentRevisions/${latestRevisionId}`).get()).data() ?? data;
+  const content = restoreChapterTables<unknown>(revision.content);
+  const structural = [...validateContent(data.contentType, content), ...validateMcpSchema(data.contentType, content)];
+  const diagnostics = [...structural, ...qualityDiagnostics(content)];
+  return NextResponse.json({ valid: structural.length === 0, diagnostics, qualityPolicy: "advisory", revisionId: latestRevisionId });
 }

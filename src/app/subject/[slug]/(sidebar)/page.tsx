@@ -14,6 +14,8 @@ import { useUser } from "@/components/hooks/UserContext";
 import { loadUnitFrqs } from "@/lib/firestore/frqListing";
 import { collection, doc, getDoc, onSnapshot } from "firebase/firestore";
 import SubjectBookmark from "@/components/subject/subject-bookmark";
+import { localFirebase } from "@/lib/firebase-routing";
+import { canViewPorting } from "@/lib/portingVisibility";
 
 const Page = ({ params }: { params: { slug: string } }) => {
   const pathname = usePathname();
@@ -31,20 +33,14 @@ const Page = ({ params }: { params: { slug: string } }) => {
   useEffect(() => {
     const fetchSubject = async () => {
       try {
-        const isAuthorized =
-          user &&
-          (user.access === "admin" ||
-            user.access === "member" ||
-            user.access === "grader");
-        if (params.slug === "porting" && !isAuthorized) {
-          setError("Subject not found. That's probably us, not you.");
-          setLoading(false);
-          return;
-        }
         const docRef = doc(db, "subjects", params.slug);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           const subjectData = docSnap.data() as Subject;
+          if (params.slug === "porting" && !canViewPorting(user?.access, subjectData.isPublic, localFirebase)) {
+            setError("Subject not found. That's probably us, not you.");
+            return;
+          }
           const units = Array.isArray(subjectData.units)
             ? subjectData.units
             : [];

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import katex from "katex";
 import type { QuestionFile, QuestionInput } from "@/types/questions";
 // Imported where the KaTeX markup is produced, not by the pages that happen to
@@ -8,12 +8,15 @@ import type { QuestionFile, QuestionInput } from "@/types/questions";
 import "katex/dist/katex.min.css";
 import "../../../styles/katexStyling.css";
 import { decodeEntities, katexMacros } from "../Renderer";
+import { observeMathOverflow } from "../mathOverflow";
 
 import { cn, isSvgFileName, parseSvgIntrinsicSize } from "@/lib/utils";
 import {
   ORDERED_LIST_CLASSES,
   UNORDERED_LIST_CLASSES,
   sanitizeQuestionRichText,
+  questionRichTree,
+  type QuestionRichNode,
 } from "./richText";
 
 interface Props {
@@ -189,6 +192,12 @@ const FileRenderer: React.FC<{ file: QuestionFile }> = ({ file }) => {
 };
 
 export function RenderContent({ content, origin }: Props) {
+  const renderedContent = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = renderedContent.current;
+    if (!root) return;
+    return observeMathOverflow(root);
+  }, [content.value]);
   // Sort files by their order index, default to stable positioning
   const sortedFiles = [...(content.files || [])].sort((a, b) => {
     const orderA = a.order ?? 999;
@@ -241,6 +250,8 @@ export function RenderContent({ content, origin }: Props) {
           return (
             <span
               key={`${keyPrefix}-latex-${tokenIndex}`}
+              data-math-scroll
+              style={{ display: "inline-block", maxWidth: "100%", overflow: "visible", verticalAlign: "middle" }}
               dangerouslySetInnerHTML={{
                 __html: katex.renderToString(token.slice(2, -1), {
                   throwOnError: false,
@@ -276,14 +287,21 @@ export function RenderContent({ content, origin }: Props) {
         );
       });
 
-  const renderNode = (node: Node, key: string): React.ReactNode => {
-    if (node.nodeType === Node.TEXT_NODE)
-      return renderText(node.textContent ?? "", key);
-    if (node.nodeType !== Node.ELEMENT_NODE) return null;
-    const children = Array.from(node.childNodes).map((child, index) =>
+  const renderNode = (node: QuestionRichNode, key: string): React.ReactNode => {
+    if (typeof node === "string") return renderText(node, key);
+    const children = node.children.map((child, index) =>
       renderNode(child, `${key}-${index}`),
     );
-    switch ((node as Element).tagName.toLowerCase()) {
+    switch (node.tag) {
+      case "table":
+        return <div key={key} className="my-3 max-w-full overflow-x-auto" data-table-scroll><table className="w-full border-collapse whitespace-normal text-left">{children}</table></div>;
+      case "thead": return <thead key={key}>{children}</thead>;
+      case "tbody": return <tbody key={key}>{children}</tbody>;
+      case "tfoot": return <tfoot key={key}>{children}</tfoot>;
+      case "tr": return <tr key={key}>{children}</tr>;
+      case "th": return <th key={key} {...node.attrs} className="border border-gray-300 bg-gray-50 px-3 py-2 font-semibold dark:bg-gray-900">{children}</th>;
+      case "td": return <td key={key} {...node.attrs} className="border border-gray-300 px-3 py-2 align-top">{children}</td>;
+      case "caption": return <caption key={key}>{children}</caption>;
       case "strong":
         return <strong key={key}>{children}</strong>;
       // `b` and `i` survive the sanitizer's allow-list, and stored content
@@ -335,16 +353,7 @@ export function RenderContent({ content, origin }: Props) {
   };
 
   const safeValue = sanitizeQuestionRichText(content.value);
-  const tokens: React.ReactNode[] =
-    typeof window === "undefined"
-      ? renderText(safeValue.replace(/<[^>]*>/g, ""), "text")
-      : (() => {
-          const template = document.createElement("template");
-          template.innerHTML = safeValue;
-          return Array.from(template.content.childNodes).map((node, index) =>
-            renderNode(node, `node-${index}`),
-          );
-        })();
+  const tokens = questionRichTree(safeValue).map((node, index) => renderNode(node, `node-${index}`));
 
   // Filter out files that were already rendered inline
   const remainingFiles = sortedFiles.filter(
@@ -358,7 +367,7 @@ export function RenderContent({ content, origin }: Props) {
   );
 
   return (
-    <div className="custom-katex my-2 whitespace-pre-wrap">
+    <div ref={renderedContent} className="custom-katex my-2 min-w-0 max-w-full whitespace-pre-wrap">
       {/* Render parsed inline block elements */}
       {tokens}
 

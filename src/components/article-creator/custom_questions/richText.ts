@@ -1,4 +1,6 @@
 import DOMPurify from "dompurify";
+import { escapeHtml, sanitizeInlineHtml, tableCellAttributes } from "../safeHtml.ts";
+import { decode } from "html-entities";
 
 /**
  * The tags the question and response editors can actually produce. `sup`,
@@ -7,8 +9,7 @@ import DOMPurify from "dompurify";
  * survived into storage and was then stripped back out by the page that read
  * the response back to them, so "x²" was shown to its author as "x2".
  *
- * All of these are attribute-free structural tags, and `ALLOWED_ATTR` stays
- * empty, so widening the list adds no attack surface.
+ * Attributes are restricted to validated table-cell spans and header scopes.
  */
 const allowedTags = [
   "strong",
@@ -24,7 +25,31 @@ const allowedTags = [
   "ul",
   "ol",
   "li",
+  "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption",
 ];
+
+function protectLiterals(value: string) {
+  const saved: string[] = [];
+  let prefix = "\uE020FH";
+  while (value.includes(prefix)) prefix += "X";
+  const text = value.replace(/```[\s\S]*?```|\$@[^$]+\$/g, match => {
+    const token = `${prefix}${saved.length}\uE021`;
+    saved.push(match);
+    return token;
+  });
+  return { text, restore: (html: string, transform = (s: string) => s) =>
+    html.replace(new RegExp(`${prefix}(\\d+)\uE021`, "g"), (_, n: string) => transform(saved[Number(n)] ?? "")) };
+}
+
+function sanitizeStructure(value: string) {
+  const purified = typeof DOMPurify?.sanitize === "function"
+    ? DOMPurify.sanitize(value, { ALLOWED_TAGS: allowedTags, ALLOWED_ATTR: ["colspan", "rowspan", "scope"] })
+    : value;
+  return sanitizeInlineHtml(purified, { lines: true, tables: true }).replace(
+    /<\/?([A-Za-z][A-Za-z0-9]*)\b[^>]*>/g,
+    (tag, name: string) => allowedTags.includes(name.toLowerCase()) ? tag : "",
+  );
+}
 
 /**
  * Questions intentionally support a very small rich-text vocabulary. Keeping
@@ -32,16 +57,21 @@ const allowedTags = [
  * safe, compatible input.
  */
 export function sanitizeQuestionRichText(value: string): string {
+  // Protect code fences and $@...$ math spans from HTML parsers so "<" inside
+  // inequalities (e.g. $@0<x<2$) is never eaten as an unknown HTML tag.
+  const protectedContent = protectLiterals(value.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ""));
+  const protectedValue = protectedContent.text;
+  // These values go into contentEditable.innerHTML, so restore text, never
+  // executable markup. Decode first so repeated editor saves are idempotent.
+  const restore = (text: string) => protectedContent.restore(text, value => escapeHtml(decode(value)));
+
   if (typeof window === "undefined") {
-    return DOMPurify.sanitize(value, {
-      ALLOWED_TAGS: allowedTags,
-      ALLOWED_ATTR: [],
-    });
+    return restore(sanitizeStructure(protectedValue));
   }
 
   const template = document.createElement("template");
   // Normalize browser editing-command output before sanitizing attributes away.
-  template.innerHTML = value;
+  template.innerHTML = protectedValue;
   template.content.querySelectorAll("b").forEach((node) => {
     const strong = document.createElement("strong");
     strong.innerHTML = node.innerHTML;
@@ -86,10 +116,43 @@ export function sanitizeQuestionRichText(value: string): string {
     .forEach((node) => {
       if (!node.textContent && !node.querySelector("br")) node.remove();
     });
-  return DOMPurify.sanitize(template.innerHTML, {
-    ALLOWED_TAGS: allowedTags,
-    ALLOWED_ATTR: [],
-  });
+  return restore(sanitizeStructure(template.innerHTML));
+}
+
+export type QuestionRichNode = string | { tag: string; attrs?: { colSpan?: number; rowSpan?: number; scope?: string }; children: QuestionRichNode[] };
+
+/** The same attribute-free tree on server and browser; math is opaque text. */
+export function questionRichTree(sanitized: string): QuestionRichNode[] {
+  const { text: html, restore } = protectLiterals(sanitized);
+  const root: { tag: string; children: QuestionRichNode[] } = { tag: "root", children: [] };
+  const stack = [root];
+  let last = 0;
+  for (const m of html.matchAll(/<(\/?)([a-z][a-z0-9]*)\b([^>]*)\/?\s*>/gi)) {
+    if (m.index > last) stack.at(-1)!.children.push(restore(html.slice(last, m.index)));
+    last = m.index + m[0].length;
+    const tag = m[2]!.toLowerCase();
+    if (!allowedTags.includes(tag)) continue;
+    if (m[1]) {
+      const index = stack.map(node => node.tag).lastIndexOf(tag);
+      if (index > 0) stack.length = index;
+    } else {
+      // HTML inserts tbody around bare rows. Do the same during SSR so old
+      // stored tables and the browser's sanitized DOM hydrate identically.
+      if (tag === "tr" && stack.at(-1)!.tag === "table") {
+        const body = { tag: "tbody", children: [] as QuestionRichNode[] };
+        stack.at(-1)!.children.push(body);
+        stack.push(body);
+      }
+      const cells = tableCellAttributes(tag, m[3] ?? "");
+      const attrs = Object.fromEntries(Object.entries(cells).map(([name, value]) =>
+        [name === "colspan" ? "colSpan" : name === "rowspan" ? "rowSpan" : name, name === "scope" ? value : Number(value)]));
+      const node = { tag, ...(Object.keys(attrs).length ? { attrs } : {}), children: [] as QuestionRichNode[] };
+      stack.at(-1)!.children.push(node);
+      if (tag !== "br") stack.push(node);
+    }
+  }
+  if (last < html.length) stack.at(-1)!.children.push(restore(html.slice(last)));
+  return root.children;
 }
 
 /**

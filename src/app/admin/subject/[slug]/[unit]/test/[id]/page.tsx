@@ -1,5 +1,6 @@
 "use client";
 
+import { redirectManagedImport } from "@/lib/managedImport";
 import TestRenderer from "@/components/questions/testRenderer";
 import QuestionsInputInterface from "@/components/article-creator/custom_questions/QuestionsInputInterface";
 import { syncedQuestions } from "@/components/article-creator/custom_questions/QuestionInstance";
@@ -74,6 +75,7 @@ const Page = () => {
 
         const docSnap = await getDoc(docRef);
         let data = docSnap.data() as Partial<UnitTest> | undefined;
+        if (redirectManagedImport(data, true)) return;
 
         if (!data) {
           const testData = {

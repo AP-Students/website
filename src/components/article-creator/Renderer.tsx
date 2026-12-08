@@ -12,6 +12,7 @@ import {
 } from "./questionPreviews";
 import type { QuestionFormat } from "@/types/questions";
 import { renderEditorJsToHtml } from "./editorjs-render";
+import { observeMathOverflow } from "./mathOverflow";
 import type { AnalyticsSource } from "@/lib/analytics/model";
 
 // The preview renders with the same code as the published chapter page, so
@@ -21,6 +22,7 @@ export { decodeEntities, katexMacros } from "./editorjs-render";
 
 const Renderer = (props: {
   content: OutputData;
+  diagnostics?: boolean;
   analyticsSource?: AnalyticsSource;
   activityContext?: ArticleQuestionContext;
 }) => {
@@ -90,8 +92,11 @@ const Renderer = (props: {
   }, [props.content]);
 
   const markup = useMemo(
-    () => (props.content ? renderEditorJsToHtml(props.content) : ""),
-    [props.content],
+    () =>
+      props.content
+        ? renderEditorJsToHtml(props.content, props.diagnostics)
+        : "",
+    [props.content, props.diagnostics],
   );
 
   // The React build Next ships rewrites `innerHTML` whenever this prop is a new
@@ -99,6 +104,9 @@ const Renderer = (props: {
   // re-render of the page around it (autosave's "Saving…"/"Saved" included)
   // replaced the question placeholders and took the cards mounted in them.
   const html = useMemo(() => ({ __html: markup }), [markup]);
+  useEffect(() => {
+    if (containerRef.current) return observeMathOverflow(containerRef.current);
+  }, [markup]);
 
   const questionBlocks = useMemo(
     () =>
@@ -180,7 +188,7 @@ const Renderer = (props: {
   return (
     <article
       ref={containerRef}
-      className="prose break-words [overflow-wrap:anywhere] before:prose-code:content-none after:prose-code:content-none"
+      className="prose min-w-0 w-full break-words [overflow-wrap:anywhere] before:prose-code:content-none after:prose-code:content-none"
       dangerouslySetInnerHTML={html}
     ></article>
   );

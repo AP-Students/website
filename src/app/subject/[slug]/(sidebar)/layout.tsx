@@ -10,6 +10,8 @@ import { db } from "@/lib/firebase";
 import { loadUnitFrqs } from "@/lib/firestore/frqListing";
 import { collection, doc, getDoc, onSnapshot } from "firebase/firestore";
 import { useUser } from "@/components/hooks/UserContext";
+import { localFirebase } from "@/lib/firebase-routing";
+import { canViewPorting } from "@/lib/portingVisibility";
 
 export default function Layout({
   children,
@@ -32,18 +34,13 @@ export default function Layout({
 
     const fetchSubject = async () => {
       try {
-        const isAuthorized =
-          user &&
-          (user.access === "admin" ||
-            user.access === "member" ||
-            user.access === "grader");
-        if (params.slug === "porting" && !isAuthorized) {
-          return;
-        }
         const docRef = doc(db, "subjects", params.slug);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           const subjectData = docSnap.data() as Subject;
+          if (params.slug === "porting" && !canViewPorting(user?.access, subjectData.isPublic, localFirebase)) {
+            return;
+          }
 
           const canPreview =
             user?.access === "admin" || user?.access === "member";

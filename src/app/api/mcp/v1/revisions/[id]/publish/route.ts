@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/prefer-nullish-coalescing */
 import { randomBytes } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
-import { authenticate, jsonError, requireScopedCourse } from "@/lib/mcpApi";
+import { type NextRequest, NextResponse } from "next/server";
+import { authenticateDashboard, jsonError, requireScopedCourse } from "@/lib/mcpApi";
 import { getAdminDb } from "@/lib/mcpAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { storeChapterTables, restoreChapterTables } from "@/lib/chapter-tables";
@@ -18,7 +18,7 @@ function upsertListing(items: unknown, entry: Record<string, unknown>, id: strin
 }
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
-  const auth = await authenticate(request); if (auth instanceof NextResponse) return auth;
+  const auth = await authenticateDashboard(request); if (auth instanceof NextResponse) return auth;
   if (!request.headers.get("idempotency-key")) return jsonError(400, "IDEMPOTENCY_REQUIRED", "Idempotency-Key is required for publication.");
   const revision = await getAdminDb().doc(`contentRevisions/${params.id}`).get();
   const data = revision.data(); if (!revision.exists || !data || data.ownerUid !== auth.uid) return jsonError(404, "REVISION_NOT_FOUND", "Revision not found.");
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   if (data.state === "published") return NextResponse.json({ revisionId: params.id, contentId: data.contentId, livePath: data.livePath, state: "published" });
   if (data.state !== "draft") return jsonError(409, "REVISION_STATE", "Only draft revisions can be published.");
   const body = await request.json().catch(() => ({})) as { expectedRevisionHash?: string; idempotencyKey?: string };
-  if (body.expectedRevisionHash !== undefined && data.reviewedArtifactHash !== body.expectedRevisionHash) return jsonError(409, "REVISION_CONFLICT", "The requested revision does not match the supplied version.");
+  if (!body.expectedRevisionHash || (data.revisionHash ?? data.reviewedArtifactHash) !== body.expectedRevisionHash) return jsonError(409, "REVISION_CONFLICT", "The requested revision does not match the supplied version.");
   const subjectSlug = data.destination.subjectSlug as string;
   const unitId = data.destination.unitId as string;
   const contentType = data.contentType as string;
@@ -52,15 +52,16 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     if (!importSnap.exists || importSnap.data()?.ownerUid !== auth.uid) throw new Error("IMPORT_NOT_FOUND");
     if (currentRevision.data()?.state === "published") return;
     if (currentRevision.data()?.state !== "draft") throw new Error("REVISION_CONFLICT");
+    if ((importSnap.data()?.latestRevisionId ?? importId) !== params.id) throw new Error("REVISION_CONFLICT");
     if (data.destination.mode === "update" && (!liveSnap.exists || liveSnap.data()?.currentRevisionId !== data.destination.baseRevisionId)) throw new Error("REVISION_CONFLICT");
     if (data.destination.mode !== "update" && liveSnap.exists && !(liveSnap.data()?.mcpImportId === importId && liveSnap.data()?.isPublic === false)) throw new Error("CONTENT_ALREADY_EXISTS");
     const now = FieldValue.serverTimestamp();
     const metadata = (data.metadata ?? {}) as Record<string, unknown>;
     const common = { id: contentId, title: metadata.title ?? content.title ?? "Untitled", author: metadata.author ?? "", revisionManaged: true, mcpImportId: importId, currentRevisionId: params.id, isPublic: true, createdAt: liveSnap.data()?.createdAt ?? now, updatedAt: now };
-    const liveContent = contentType === "chapter" ? { ...common, data: storeChapterTables(content) } : { ...content, ...common };
+    const liveContent = contentType === "chapter" ? { ...common, data: storeChapterTables(content) } : { ...content, ...common, ...(contentType === "test" ? { name: common.title } : {}) };
     tx.set(liveRef, liveContent, { merge: false });
     const unit = unitSnap.data() ?? {};
-    const listing = { id: contentId, title: common.title, isPublic: true, currentRevisionId: params.id };
+    const listing = { id: contentId, title: common.title, ...(contentType === "test" ? { name: common.title } : {}), isPublic: true, revisionManaged: true, mcpImportId: importId, currentRevisionId: params.id };
     const field = contentType === "chapter" ? "chapters" : contentType === "test" ? "tests" : "frqs";
     tx.update(unitRef, { [field]: upsertListing(unit[field], listing, contentId), updatedAt: now });
     const subject = subjectSnap.data() ?? {};
@@ -79,5 +80,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   if (transactionError instanceof Error && transactionError.message === "IMPORT_NOT_FOUND") return jsonError(404, "IMPORT_NOT_FOUND", "The owning import was not found.");
   if (transactionError instanceof Error && transactionError.message === "DESTINATION_NOT_FOUND") return jsonError(404, "DESTINATION_NOT_FOUND", "The destination unit no longer exists.");
   if (transactionError) return jsonError(503, "PUBLICATION_FAILED", "The publication transaction could not be completed.");
-  return NextResponse.json({ revisionId: params.id, contentId, livePath, state: "published", publicUrl: `/subject/${subjectSlug}/unit-${unitId}/${contentType}/${contentId}` });
+  const subject = (await subjectRef.get()).data();
+  const units = (subject?.units ?? []) as Array<{ id: string }>;
+  const unitIndex = units.findIndex(unit => unit.id === unitId) + (subject?.hasUnit0 ? 0 : 1);
+  const title = String(data.metadata?.title ?? "view").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "view";
+  const publicUrl = `/subject/${subjectSlug}/unit-${unitIndex}-${unitId}/${contentType}/${contentId}${contentType === "chapter" ? `/${title}` : ""}`;
+  return NextResponse.json({ revisionId: params.id, contentId, livePath, state: "published", publicUrl });
 }
