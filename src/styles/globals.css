@@ -31,31 +31,55 @@
     --chart-5: 27 87% 67%;
   }
 
+  /* Dark palette. Warm near-black instead of pure grey, so FiveHive's
+     orange still fits. --primary-foreground is also the cream page
+     background (login, sidebar, quizzes), so it turns dark too. The
+     --dm-* greys are what dark-mode.css maps bg-white, text-gray-700 etc.
+     onto, so the whole palette can be tuned here. */
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --background: 30 7% 8%;
+    --foreground: 30 12% 92%;
+    --card: 30 7% 11%;
+    --card-foreground: 30 12% 92%;
+    --popover: 30 7% 11%;
+    --popover-foreground: 30 12% 92%;
+    --primary: 32 92% 54%;
+    --primary-foreground: 30 21% 12%;
+    --secondary: 30 7% 16%;
+    --secondary-foreground: 30 12% 92%;
+    --muted: 30 7% 16%;
+    --muted-foreground: 30 12% 65%;
+    --accent: 30 7% 18%;
+    --accent-foreground: 30 12% 92%;
+    --destructive: 0 62.8% 45%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
+    --border: 30 7% 22%;
+    --input: 30 7% 22%;
+    --ring: 32 92% 54%;
+    --dm-bg-white: 30 7% 11%;
+    --dm-bg-50: 30 7% 13%;
+    --dm-bg-100: 30 7% 16%;
+    --dm-bg-200: 30 7% 21%;
+    --dm-bg-300: 30 7% 28%;
+    --dm-bg-400: 30 7% 38%;
+    --dm-text-900: 30 12% 92%;
+    --dm-text-800: 30 12% 86%;
+    --dm-text-700: 30 12% 78%;
+    --dm-text-600: 30 12% 70%;
+    --dm-text-500: 30 12% 60%;
+    --dm-text-400: 30 12% 50%;
+    --dm-text-300: 30 12% 38%;
+    --dm-border-100: 30 7% 18%;
+    --dm-border-200: 30 7% 22%;
+    --dm-border-300: 30 7% 28%;
+    --dm-border-400: 30 7% 36%;
+    --dm-border-500: 30 7% 45%;
+    --dm-border-black: 30 12% 70%;
+    --chart-1: 12 76% 61%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 197 37% 54%;
+    --chart-4: 43 74% 66%;
+    --chart-5: 27 87% 67%;
   }
 }
 
@@ -67,6 +91,81 @@
   html {
     @apply scroll-smooth bg-background text-foreground;
   }
+}
+
+/* Dark mode for article content. */
+.dark .prose {
+  @apply prose-invert;
+}
+/* Diagrams are often black lines on a transparent background, which would
+   disappear on a dark page, so images keep a white backing. */
+.dark .prose img {
+  background-color: white;
+}
+.dark .inline-code {
+  background: rgba(244, 114, 94, 0.16);
+  color: #fca5a5;
+}
+.dark .cdx-alert-light,
+.dark .cdx-alert-secondary {
+  background-color: hsl(var(--card));
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+.dark .cdx-alert-primary,
+.dark .cdx-alert-info {
+  background-color: rgb(14 165 233 / 0.12);
+  color: #7dd3fc;
+}
+.dark .cdx-alert-success {
+  background-color: rgb(34 197 94 / 0.12);
+  color: #86efac;
+}
+.dark .cdx-alert-warning {
+  background-color: rgb(249 115 22 / 0.12);
+  color: #fdba74;
+}
+/* The article editor (EditorJS) hard-codes a light look: near-black
+   toolbar icons, white menus, and a light blue selected block. */
+.dark .ce-toolbar__plus,
+.dark .ce-toolbar__settings-btn {
+  color: hsl(var(--muted-foreground));
+  /* On phones these get a white background and border. */
+  background-color: transparent;
+  border-color: hsl(var(--border));
+}
+.dark .ce-toolbar__plus:hover,
+.dark .ce-toolbar__settings-btn:hover {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+.dark .ce-popover,
+.dark .ce-inline-toolbar {
+  --color-background: hsl(var(--card));
+  --color-text-primary: hsl(var(--foreground));
+  --color-text-secondary: hsl(var(--muted-foreground));
+  --color-border: hsl(var(--border));
+  --color-border-icon: hsl(var(--border));
+  --color-border-icon-disabled: hsl(var(--border));
+  --color-shadow: rgba(0, 0, 0, 0.5);
+  --color-background-item-hover: hsl(var(--accent));
+  --color-background-item-focus: hsl(var(--accent));
+  --color-text-icon-active: #7cb4f0;
+  --color-background-icon-active: rgba(56, 138, 229, 0.2);
+}
+.dark .cdx-search-field {
+  background-color: hsl(var(--background));
+  border-color: hsl(var(--border));
+}
+.dark .cdx-search-field__input {
+  color: hsl(var(--foreground));
+}
+.dark .ce-block--selected .ce-block__content {
+  background-color: rgba(56, 138, 229, 0.22);
+}
+.dark .cdx-alert-danger {
+  background-color: rgb(239 68 68 / 0.12);
+  color: #fca5a5;
 }
 
 /* editorjs/image */

@@ -3,6 +3,7 @@
 import { UserProvider } from "@/components/hooks/UserContext";
 import CookieBanner from "@/components/global/CookieBanner";
 import React from "react";
+import { ThemeProvider } from "next-themes";
 import ReportErrorButton from "@/components/global/ReportErrorButton";
 import { CookieBannerProvider } from "@/components/global/CookieBannerContext";
 import LiveNotificationBanner from "@/components/global/LiveNotificationBanner";
@@ -14,14 +15,21 @@ export default function RootLayoutClient({
   children: React.ReactNode;
 }) {
   return (
-    <UserProvider>
-      <VisitTracker />
-      {children}
-      <LiveNotificationBanner />
-      <CookieBannerProvider>
-        <CookieBanner />
-        <ReportErrorButton />
-      </CookieBannerProvider>
-    </UserProvider>
+    // Light unless the visitor picks dark with the toggle in the navbar.
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      disableTransitionOnChange
+    >
+      <UserProvider>
+        <VisitTracker />
+        {children}
+        <LiveNotificationBanner />
+        <CookieBannerProvider>
+          <CookieBanner />
+          <ReportErrorButton />
+        </CookieBannerProvider>
+      </UserProvider>
+    </ThemeProvider>
   );
 }

@@ -26,11 +26,10 @@ const APsection: React.FC<SectionProps> = ({
           border: `1px solid ${borderColor}`,
         }}
       >
+        {/* Lightened in dark mode so the darker colours stay readable. */}
         <h3
-          className="text-4xl font-bold"
-          style={{
-            color: `${borderColor}`,
-          }}
+          className="text-4xl font-bold text-[--section-color] dark:text-[color-mix(in_srgb,var(--section-color)_60%,white)]"
+          style={{ "--section-color": borderColor } as React.CSSProperties}
         >
           {title}
         </h3>

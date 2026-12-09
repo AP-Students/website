@@ -16,6 +16,7 @@ import { useUser } from "../hooks/UserContext";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { getAuthHref } from "@/lib/redirect";
+import ThemeToggle from "./ThemeToggle";
 
 const GITHUB_REPO_URL = "https://github.com/AP-Students/website";
 
@@ -108,6 +109,7 @@ const Navbar = ({
           )}
 
           <div className="ml-auto flex shrink-0 items-center justify-end gap-4 w-[30%]">
+            <ThemeToggle />
             <GitHubStarButton />
             {user ? (
               <SignedInPfp />
@@ -146,7 +148,10 @@ const Navbar = ({
           <h1 className="text-4xl font-bold">FiveHive</h1>
         </Link>
 
-        <MobileNavbar />
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <MobileNavbar />
+        </div>
       </div>
     </>
   );
