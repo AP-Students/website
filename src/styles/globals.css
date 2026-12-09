@@ -125,6 +125,18 @@
   background-color: rgb(249 115 22 / 0.12);
   color: #fdba74;
 }
+/* katexStyling.css makes math black, and fraction bars stay black too.
+   In dark mode they follow the surrounding text, like the analytics page. */
+.dark .custom-katex .katex,
+.dark .custom-katex .katex * {
+  color: inherit;
+}
+.dark .katex .frac-line,
+.dark .katex .overline-line,
+.dark .katex .underline-line {
+  border-color: currentColor !important;
+}
+
 /* The article editor (EditorJS) hard-codes a light look: near-black
    toolbar icons, white menus, and a light blue selected block. */
 .dark .ce-toolbar__plus,

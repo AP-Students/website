@@ -264,7 +264,12 @@ const GitHubStarButton = ({
       )}
     >
       <GitHubMark className="h-4 w-4" />
-      <span className={mobile ? undefined : "sr-only xl:not-sr-only"}>
+      {/* not-sr-only resets white-space, so keep the label on one line. */}
+      <span
+        className={
+          mobile ? undefined : "sr-only xl:not-sr-only xl:whitespace-nowrap"
+        }
+      >
         Star on GitHub
       </span>
       <span className="sr-only"> (opens in a new tab)</span>

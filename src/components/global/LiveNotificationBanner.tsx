@@ -65,7 +65,7 @@ function NotificationBanner({
   }, [item.key, dismiss]);
 
   return (
-    <div className="pointer-events-auto relative mx-auto w-full max-w-2xl shrink-0 overflow-hidden rounded-lg border border-orange-300 bg-orange-50 text-gray-900 shadow-lg duration-300 animate-in slide-in-from-top-8 motion-reduce:animate-none">
+    <div className="live-notification pointer-events-auto relative mx-auto w-full max-w-2xl shrink-0 overflow-hidden rounded-lg border border-orange-300 bg-orange-50 text-gray-900 shadow-lg duration-300 animate-in slide-in-from-top-8 motion-reduce:animate-none">
       <Link
         href={item.href}
         onClick={() => open(item)}

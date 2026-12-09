@@ -228,11 +228,8 @@ export function RenderContent({ content, origin }: Props) {
           return (
             <pre
               key={`${keyPrefix}-code-${tokenIndex}`}
-              className="my-2 max-w-full overflow-x-auto whitespace-pre-wrap rounded p-2 font-mono text-sm leading-relaxed text-black"
-              style={{
-                fontFamily: "'Consolas', monospace",
-                backgroundColor: "#f0f0f0",
-              }}
+              className="my-2 max-w-full overflow-x-auto whitespace-pre-wrap rounded bg-[#f0f0f0] p-2 font-mono text-sm leading-relaxed text-black"
+              style={{ fontFamily: "'Consolas', monospace" }}
             >
               <code>{codeContent}</code>
             </pre>

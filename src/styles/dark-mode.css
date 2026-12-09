@@ -863,3 +863,36 @@
 .dark .text-indigo-900 {
   color: #a5b4fc;
 }
+
+.dark .text-\[\#2E0F0FB2\] {
+  color: hsl(var(--dm-text-500));
+}
+
+.dark .bg-\[\#f0f0f0\] {
+  background-color: hsl(var(--dm-bg-100));
+}
+
+.dark .bg-\[\#f7f8fc\] {
+  background-color: hsl(var(--background));
+}
+
+.dark .border-\[\#d9deee\] {
+  border-color: hsl(var(--border));
+}
+
+.dark .text-\[\#2a47bb\],
+.dark .text-\[\#294ad1\] {
+  color: #9fb3ff;
+}
+
+.dark .text-\[\#3075c1\] {
+  color: #7cb4f0;
+}
+
+.dark .live-notification {
+  background-color: hsl(var(--card));
+  background-image: linear-gradient(
+    rgb(249 115 22 / 0.12),
+    rgb(249 115 22 / 0.12)
+  );
+}
