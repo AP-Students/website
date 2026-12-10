@@ -12,7 +12,7 @@ type VisitRequest = {
 
 const ID_PATTERN = /^[a-zA-Z0-9-]{16,64}$/;
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 30;
+const RATE_LIMIT_MAX_REQUESTS = 120;
 const RATE_LIMIT_MAX_CLIENTS = 10_000;
 const visitRateLimits = new Map<string, { count: number; resetAt: number }>();
 
