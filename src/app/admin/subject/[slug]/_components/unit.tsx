@@ -1,5 +1,6 @@
 "use client";
 
+import { redirectManagedImport } from "@/lib/managedImport";
 import React, { useState, memo } from "react";
 import {
   ChevronDown,
@@ -150,6 +151,8 @@ function UnitComponent({
   };
 
   const handleChapterUpdate = (chapterId: string, newTitle: string) => {
+    const managed = chapters.find(ch => ch.id === chapterId);
+    if (redirectManagedImport(managed)) return;
     const updatedChapters = chapters.map((ch) =>
       ch.id === chapterId ? { ...ch, title: newTitle } : ch,
     );
@@ -165,6 +168,8 @@ function UnitComponent({
   };
 
   const setChapterVisibility = (chapterId: string, isPublic: boolean) => {
+    const managed = chapters.find(ch => ch.id === chapterId);
+    if (isPublic && redirectManagedImport(managed)) return;
     const updatedChapters = chapters.map((ch) =>
       ch.id === chapterId ? { ...ch, isPublic } : ch,
     );
@@ -240,6 +245,8 @@ function UnitComponent({
   };
 
   const handleTestUpdate = (testId: string, newName: string) => {
+    const managed = tests.find(test => test.id === testId);
+    if (redirectManagedImport(managed)) return;
     const updatedTests = tests.map((t) =>
       t.id === testId ? { ...t, name: newName } : t,
     );
@@ -274,6 +281,8 @@ function UnitComponent({
   };
 
   const setTestVisibility = (testId: string, isPublic: boolean) => {
+    const managed = tests.find(test => test.id === testId);
+    if (isPublic && redirectManagedImport(managed)) return;
     const updatedTests = tests.map((t) =>
       t.id === testId ? { ...t, isPublic } : t,
     );

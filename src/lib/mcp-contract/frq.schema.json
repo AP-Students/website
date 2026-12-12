@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["title", "directions", "questions"],
+  "properties": {
+    "title": { "type": "string" },
+    "directions": { "type": "string" },
+    "questions": { "type": "array" },
+    "isPublic": { "type": "boolean" },
+    "timeLimitMinutes": { "type": "number" },
+    "calculatorDefault": { "enum": ["allowed", "not-allowed", "inherit"] },
+    "calculatorType": { "enum": ["fourFunction", "scientific", "graphing"] }
+  },
+  "additionalProperties": true
+}

@@ -4,6 +4,8 @@ import type { CalculatorPermission, CalculatorType } from "@/lib/calculator";
 
 export type Subject = {
   title: string;
+  /** Explicit local publication of the otherwise staff-only porting subject. */
+  isPublic?: boolean;
   units: Unit[];
   /** Course-wide calculator default; individual sets and questions may override it. */
   calculatorDefault?: CalculatorPermission;
@@ -30,6 +32,9 @@ export type Unit = {
 };
 
 export type UnitTest = {
+  revisionManaged?: boolean;
+  mcpImportId?: string;
+  currentRevisionId?: string;
   id: string;
   name?: string;
   questions: QuestionFormat[];
@@ -53,6 +58,9 @@ export type UnitFRQ = {
 };
 
 export type Chapter = {
+  revisionManaged?: boolean;
+  mcpImportId?: string;
+  currentRevisionId?: string;
   id: string;
   title: string;
   content?: Block;

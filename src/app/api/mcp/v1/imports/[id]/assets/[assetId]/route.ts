@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { authenticate, jsonError, requireScopedCourse } from "@/lib/mcpApi";
 import { getAdminDb, getAdminStorage } from "@/lib/mcpAdmin";
+import { createHash } from "node:crypto";
 
 const MAX_ASSET_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
@@ -34,10 +35,11 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   if (bytes.byteLength > MAX_ASSET_BYTES) return jsonError(413, "IMAGE_TOO_LARGE", "Images must be 5 MiB or smaller.");
   if (bytes.byteLength === 0) return jsonError(422, "EMPTY_IMAGE", "The uploaded image is empty.");
   if (!signatureMatches(contentType, bytes)) return jsonError(422, "INVALID_IMAGE", "The bytes do not match the declared image type.");
-  const path = `mcp-assets/${loaded.auth.uid}/${params.id}/${params.assetId}`;
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const path = `mcp-assets/${loaded.auth.uid}/${params.id}/${params.assetId}/${digest}`;
   await getAdminStorage().bucket().file(path).save(bytes, { resumable: false, metadata: { contentType, cacheControl: "private, no-store" } });
   await getAdminDb().doc(`contentAssets/${params.id}_${params.assetId}`).set({ importId: params.id, assetId: params.assetId, ownerUid: loaded.auth.uid, path, contentType, size: bytes.byteLength, createdAt: new Date() });
-  return NextResponse.json({ assetId: params.assetId, size: bytes.byteLength, contentType }, { status: 201 });
+  return NextResponse.json({ assetId: params.assetId, storagePath: path, sha256: digest, size: bytes.byteLength, contentType }, { status: 201 });
 }
 
 export async function GET(request: NextRequest, { params }: { params: { id: string; assetId: string } }) {

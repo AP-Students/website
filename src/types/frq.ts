@@ -69,6 +69,9 @@ export interface FRQTemplateQuestion {
 
 /** An admin-authored prompt used by the digital FRQ testing experience. */
 export interface FRQTemplate {
+  revisionManaged?: boolean;
+  mcpImportId?: string;
+  currentRevisionId?: string;
   id?: string;
   subject: string;
   unitId: string;

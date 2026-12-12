@@ -146,7 +146,7 @@ export async function getChapterContent(
 ): Promise<ChapterContent | null> {
   try {
     const unitId = unitParam.split("-").at(-1);
-    const chapterId = idParam.split("-").slice(0, 2).join("-");
+    const chapterId = idParam;
     if (!unitId || !chapterId) return null;
 
     const res = await fetch(

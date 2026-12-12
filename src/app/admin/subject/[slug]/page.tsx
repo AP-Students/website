@@ -1,5 +1,6 @@
 "use client";
 
+import { redirectManagedImport } from "@/lib/managedImport";
 import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "@/app/admin/subject/link";
 import { ArrowLeft, Save, Plus } from "lucide-react";
@@ -339,6 +340,7 @@ export default function Page({ params }: { params: { slug: string } }) {
       alert("Unable to find the FRQ.");
       return;
     }
+    if (redirectManagedImport(frq)) return;
 
     try {
       await writeFrqWithListing(
@@ -425,6 +427,7 @@ export default function Page({ params }: { params: { slug: string } }) {
     isPublic: boolean,
   ): Promise<void> => {
     const frq = frqTemplates.find((item) => item.id === frqId);
+    if (isPublic && redirectManagedImport(frq)) return;
 
     if (!frq) {
       alert("Unable to find the FRQ.");

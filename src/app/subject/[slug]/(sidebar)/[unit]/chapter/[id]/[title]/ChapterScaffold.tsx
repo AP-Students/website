@@ -41,11 +41,11 @@ export default function ChapterScaffold({
   hasUnit0?: boolean;
 }) {
   return (
-    <div className="relative flex grow flex-col">
+    <div className="relative flex min-w-0 grow flex-col">
       <Navbar hideLinks />
 
       <div className="relative mt-8 flex justify-between gap-x-16 px-10 lg:mt-16 xl:px-20">
-        <div className="flex grow flex-col items-center">
+        <div className="flex min-w-0 grow flex-col items-center">
           <SubjectBreadcrumb
             locations={[subjectTitle, unitTitle, chapterTitle]}
           />

@@ -1,9 +1,10 @@
 import Ajv2020 from "ajv/dist/2020";
+import chapter from "./mcp-contract/chapter.schema.json";
+import test from "./mcp-contract/test.schema.json";
+import frq from "./mcp-contract/frq.schema.json";
 
 const schemas: Record<string, object> = {
-  chapter: { type: "object", required: ["time", "version", "blocks"], properties: { time: { type: "number" }, version: { type: "string" }, blocks: { type: "array" } } },
-  test: { type: "object", required: ["questions", "time", "directions"], properties: { questions: { type: "array" }, time: { type: "number" }, directions: { type: "string" } } },
-  frq: { type: "object", required: ["title", "directions", "questions"], properties: { title: { type: "string" }, directions: { type: "string" }, questions: { type: "array" }, timeLimitMinutes: { type: "number" } } },
+  chapter, test, frq,
 };
 
 export function validateMcpSchema(contentType: string, content: unknown) {

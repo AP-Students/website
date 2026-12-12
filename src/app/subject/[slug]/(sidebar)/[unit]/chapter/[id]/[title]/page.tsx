@@ -86,7 +86,7 @@ function ChapterArticle({
     <>
       <article
         id={CONTAINER_ID}
-        className="prose break-words [overflow-wrap:anywhere] before:prose-code:content-none after:prose-code:content-none"
+        className="prose min-w-0 w-full break-words [overflow-wrap:anywhere] before:prose-code:content-none after:prose-code:content-none"
         dangerouslySetInnerHTML={{ __html: renderEditorJsToHtml(data) }}
       ></article>
       <QuestionsHydrator

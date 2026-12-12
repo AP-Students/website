@@ -60,14 +60,30 @@ const INLINE_TAGS = new Set([
 // Alert boxes allow line breaks, so pressing Enter in one makes the browser
 // wrap each line in a <div>. Pasting into one can bring paragraphs and lists.
 const LINE_TAGS = new Set(["div", "p", "ul", "ol", "li"]);
+const TABLE_TAGS = new Set(["table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption"]);
 const CLASS_TAGS = new Set(["code", "mark", "span", "u"]);
 const TAG =
   /<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/g;
 const ATTRIBUTE =
   /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
+/** Only bounded cell spans and the HTML header-scope vocabulary survive. */
+export function tableCellAttributes(name: string, attributes: string): Record<string, string> {
+  const kept: Record<string, string> = {};
+  if (name !== "td" && name !== "th") return kept;
+  for (const match of attributes.matchAll(ATTRIBUTE)) {
+    const key = match[1]!.toLowerCase();
+    const value = decode(match[2] ?? match[3] ?? match[4] ?? "");
+    if ((key === "colspan" || key === "rowspan") && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 1000)
+      kept[key] = String(Number(value));
+    else if (name === "th" && key === "scope" && ["row", "col", "rowgroup", "colgroup"].includes(value))
+      kept[key] = value;
+  }
+  return kept;
+}
+
 function rebuildTag(name: string, attributes: string) {
-  const kept: string[] = [];
+  const kept = Object.entries(tableCellAttributes(name, attributes)).map(([key, value]) => `${key}="${value}"`);
   for (const match of attributes.matchAll(ATTRIBUTE)) {
     const attribute = match[1]!.toLowerCase();
     const value = match[2] ?? match[3] ?? match[4] ?? "";
@@ -91,7 +107,7 @@ function rebuildTag(name: string, attributes: string) {
 // <div>, <p> and lists are kept too (no attributes), for alert boxes.
 export function sanitizeInlineHtml(
   html: unknown,
-  { lines = false } = {},
+  { lines = false, tables = false } = {},
 ): string {
   if (typeof html !== "string") return "";
   let out = "";
@@ -107,7 +123,7 @@ export function sanitizeInlineHtml(
     out += html.slice(last, match.index).replaceAll("<", "&lt;");
     last = match.index + match[0].length;
     const name = match[2]!.toLowerCase();
-    if (!INLINE_TAGS.has(name) && !(lines && LINE_TAGS.has(name))) {
+    if (!INLINE_TAGS.has(name) && !(lines && LINE_TAGS.has(name)) && !(tables && TABLE_TAGS.has(name))) {
       out += escapeHtml(match[0]);
     } else if (name === "br") {
       if (match[1] !== "/") out += "<br>";

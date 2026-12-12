@@ -1,5 +1,6 @@
 "use client";
 
+import { redirectManagedImport } from "@/lib/managedImport";
 import FRQEditorRenderer from "@/components/frq/editorRenderer";
 import { useUser } from "@/components/hooks/UserContext";
 import { getFrqTemplateDocRef } from "@/lib/firestore/frqRefs";
@@ -50,6 +51,8 @@ const Page = () => {
         const docSnap = await getDoc(
           getFrqTemplateDocRef(subject, unitId, frqId),
         );
+        const managed = docSnap.data() as { revisionManaged?: boolean; mcpImportId?: string } | undefined;
+        if (redirectManagedImport(managed, true)) return;
 
         if (!docSnap.exists()) {
           setLoadError("This FRQ no longer exists.");
