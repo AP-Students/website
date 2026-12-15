@@ -41,7 +41,7 @@ export const processQuestions = async (
     ];
 
     allFiles.forEach((file) => {
-      if (!file.url?.startsWith("http")) {
+      if (!file.url?.startsWith("http") && !file.url?.startsWith("/api/mcp/v1/assets/")) {
         allFileKeys.add(file.key);
       }
     });

@@ -118,7 +118,7 @@ export const useFetchAndCache = (params: Params, admin?: boolean) => {
             "units",
             params.unit.split("-").at(-1)!,
             "chapters",
-            params.id.split("-").slice(0, 2).join("-"),
+            params.id,
           );
 
           const pageDocSnap = await getDoc(pageDocRef);

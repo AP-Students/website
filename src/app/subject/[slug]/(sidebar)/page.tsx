@@ -14,6 +14,8 @@ import { useUser } from "@/components/hooks/UserContext";
 import { loadUnitFrqs } from "@/lib/firestore/frqListing";
 import { collection, doc, getDoc, onSnapshot } from "firebase/firestore";
 import SubjectBookmark from "@/components/subject/subject-bookmark";
+import { localFirebase } from "@/lib/firebase-routing";
+import { canViewPorting } from "@/lib/portingVisibility";
 
 const Page = ({ params }: { params: { slug: string } }) => {
   const pathname = usePathname();
@@ -26,25 +28,27 @@ const Page = ({ params }: { params: { slug: string } }) => {
   const [completedChapterIds, setCompletedChapterIds] = useState<Set<string>>(
     new Set(),
   );
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
 
   useEffect(() => {
+    if (userLoading) return;
+    let active = true;
     const fetchSubject = async () => {
+      setLoading(true);
+      setSubject(null);
+      setError(null);
+      setIsSubjectMissing(false);
+      setIsComingSoon(false);
       try {
-        const isAuthorized =
-          user &&
-          (user.access === "admin" ||
-            user.access === "member" ||
-            user.access === "grader");
-        if (params.slug === "porting" && !isAuthorized) {
-          setError("Subject not found. That's probably us, not you.");
-          setLoading(false);
-          return;
-        }
         const docRef = doc(db, "subjects", params.slug);
         const docSnap = await getDoc(docRef);
+        if (!active) return;
         if (docSnap.exists()) {
           const subjectData = docSnap.data() as Subject;
+          if (params.slug === "porting" && !canViewPorting(user?.access, subjectData.isPublic, localFirebase)) {
+            setError("Subject not found. That's probably us, not you.");
+            return;
+          }
           const units = Array.isArray(subjectData.units)
             ? subjectData.units
             : [];
@@ -64,6 +68,7 @@ const Page = ({ params }: { params: { slug: string } }) => {
             })),
           );
 
+          if (!active) return;
           setSubject({
             ...subjectData,
             units: unitsWithFrqs,
@@ -72,10 +77,11 @@ const Page = ({ params }: { params: { slug: string } }) => {
           setIsSubjectMissing(true);
         }
       } catch (error) {
+        if (!active) return;
         console.error("Error fetching subject data:", error);
         setError("Failed to fetch subject data.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
@@ -84,7 +90,8 @@ const Page = ({ params }: { params: { slug: string } }) => {
         console.error("Error fetching user:", error);
       });
     }
-  }, [user, params.slug]);
+    return () => { active = false; };
+  }, [user, params.slug, userLoading]);
 
   useEffect(() => {
     if (!user) {

@@ -1,5 +1,5 @@
 "use client";
-import ArticleCreator from "@/components/article-creator/ArticleCreator";
+import dynamic from "next/dynamic";
 import { useUser } from "@/components/hooks/UserContext";
 import { buttonVariants } from "@/components/ui/button";
 import { ArrowLeft, ExternalLink, UserRoundCog } from "lucide-react";
@@ -7,6 +7,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { Link } from "@/app/admin/subject/link";
 import { cn } from "@/lib/utils";
+
+// EditorJS initializes browser DOM classes at import time.
+const ArticleCreator = dynamic(() => import("@/components/article-creator/ArticleCreator"), { ssr: false });
 
 const Page = () => {
   const { user, loading } = useUser();

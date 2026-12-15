@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["questions", "time", "directions"],
+  "properties": {
+    "questions": { "type": "array" },
+    "time": { "type": "number" },
+    "directions": { "type": "string" },
+    "name": { "type": "string" },
+    "calculatorDefault": { "enum": ["allowed", "not-allowed", "inherit"] },
+    "calculatorType": { "enum": ["fourFunction", "scientific", "graphing"] },
+    "referenceSheetEnabled": { "type": "boolean" },
+    "referenceSheetId": { "type": "string" }
+  },
+  "additionalProperties": true
+}

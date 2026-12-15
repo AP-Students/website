@@ -10,6 +10,7 @@ import type { QuestionFormat } from "@/types/questions";
 import "@/styles/katexStyling.css";
 import styles from "./Renderer.module.css";
 import { sanitizeAlignment } from "./alignment";
+import { katexMacros } from "@/lib/katexConfig";
 import { renderRichCaptionToHtml } from "./caption-rich-text/render";
 import { coerceRichCaption } from "./caption-rich-text/convert";
 import { escapeHtml, oneOf, safeUrl, sanitizeInlineHtml } from "./safeHtml";
@@ -25,10 +26,7 @@ export function decodeEntities(str: string): string {
   return decode(str);
 }
 
-export const katexMacros = {
-  "\\unit": "\\,\\mathrm{#1}",
-  "\\qty": "#1\\,\\mathrm{#2}",
-};
+export { katexMacros } from "@/lib/katexConfig";
 
 // Only the LaTeX ($@...$) is decoded, since KaTeX needs "<" and not "&lt;".
 // The rest is stored HTML and goes through transformText (the inline
@@ -41,15 +39,16 @@ function parseLatex(
 ): string {
   if (typeof text !== "string") return "";
   return text
-    .split(/(\$@[^$]+\$)/g)
+    .split(/(<code\b[^>]*>[\s\S]*?<\/code>|\$@[^$]+\$)/g)
     .map((part) => {
       if (/^\$@[^$]+\$$/.test(part)) {
         const expr = decodeEntities(part.slice(2, -1));
-        return katex.renderToString(expr, {
+        const rendered = katex.renderToString(expr, {
           throwOnError: false,
           output: "html",
           macros: katexMacros,
         });
+        return `<span data-math-scroll style="display:inline-block;max-width:100%;overflow:visible;vertical-align:middle">${rendered}</span>`;
       }
       return transformText(part);
     })
@@ -307,9 +306,11 @@ const customParsers: Record<
     const rich = (data as { richCaption?: unknown }).richCaption;
     let captionBody = "";
     if (Array.isArray(rich) && rich.length > 0) {
-      captionBody = renderRichCaptionToHtml(coerceRichCaption(rich));
+      captionBody = parseLatex(
+        renderRichCaptionToHtml(coerceRichCaption(rich)),
+      );
     } else if (typeof data.caption === "string" && data.caption.length > 0) {
-      captionBody = sanitizeInlineHtml(data.caption);
+      captionBody = parseLatex(data.caption);
     }
     const rawAltText =
       typeof data.altText === "string"
@@ -341,17 +342,54 @@ const customParsers: Record<
  * `Renderer`). Question cards render as empty `.questions-block-<id>` placeholders
  * that `QuestionsHydrator` mounts interactive components into on the client.
  */
-export function renderEditorJsToHtml(content: OutputData): string {
+export function renderEditorJsToHtml(
+  content: OutputData,
+  diagnostics = false,
+): string {
   const parser = new edjsParser(undefined, customParsers);
 
   return content.blocks
-    .map((block) => {
+    .map((block, index) => {
       // Only block types we render ourselves. The parser library's defaults
       // include a "raw" block that outputs its HTML as-is.
       if (!Object.hasOwn(customParsers, block.type)) return "";
       // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      const blockMarkup = parser.parseBlock(block);
+      let blockMarkup = parser.parseBlock(block);
       if (blockMarkup instanceof Error) return "";
+      if (
+        diagnostics &&
+        !["questionsAddCard", "code", "delimiter"].includes(block.type)
+      ) {
+        const data = block.data as Record<string, unknown>;
+        const collect = (value: unknown): string => {
+          if (typeof value === "string") return value;
+          if (Array.isArray(value)) return value.map(collect).join(" ");
+          if (value && typeof value === "object")
+            return Object.entries(value)
+              .filter(([key]) =>
+                [
+                  "text",
+                  "content",
+                  "items",
+                  "caption",
+                  "title",
+                  "message",
+                ].includes(key),
+              )
+              .map(([, child]) => collect(child))
+              .join(" ");
+          return "";
+        };
+        const expected =
+          block.type === "image"
+            ? Array.isArray(data.richCaption) && data.richCaption.length
+              ? data.richCaption
+                  .map((segment: { text?: string }) => segment.text ?? "")
+                  .join("")
+              : String(data.caption ?? "")
+            : collect(data);
+        blockMarkup = `<div data-mcp-field="/blocks/${index}/data" data-mcp-expected="${escapeHtml(expected)}">${blockMarkup}</div>`;
+      }
 
       const alignment = ALIGNABLE_TYPES.has(block.type)
         ? sanitizeAlignment(block.tunes?.alignment)

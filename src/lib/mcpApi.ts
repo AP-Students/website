@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
 import { createHash, randomBytes } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "./mcpAdmin";
 import type { DocumentData } from "firebase-admin/firestore";
 
@@ -24,14 +24,15 @@ function epochMillis(value: unknown): number | null {
   return null;
 }
 
-async function verifyBearer(request: NextRequest): Promise<{ uid: string; access: string; connection: DocumentData } | NextResponse> {
+export async function authenticateDashboard(request: NextRequest): Promise<{ uid: string; access: string; connection: DocumentData } | NextResponse> {
+  if (request.headers.has("x-fivehive-connection-id")) return jsonError(403, "DASHBOARD_REQUIRED", "Publish through the dashboard with your signed-in account.");
   const header = request.headers.get("authorization");
   if (!header?.startsWith("Bearer ")) return jsonError(401, "MISSING_AUTH", "Bearer authentication is required.");
   const token = header.slice(7);
   let decoded: { uid: string };
   try { decoded = await getAdminAuth().verifyIdToken(token); } catch { return jsonError(401, "INVALID_AUTH", "The Firebase ID token is invalid or expired."); }
   const user = (await getAdminDb().doc(`users/${decoded.uid}`).get()).data();
-  if (!user || !["admin", "member"].includes(user.access)) return jsonError(403, "ROLE_REQUIRED", "Member or admin access is required.");
+  if (!user || user.banned || !["admin", "member"].includes(user.access)) return jsonError(403, "ROLE_REQUIRED", "Member or admin access is required.");
   return { uid: decoded.uid, access: user.access, connection: {} };
 }
 
@@ -46,10 +47,10 @@ export async function authenticate(request: NextRequest): Promise<{ uid: string;
     if (!connection || connection.revokedAt || (expiresAt !== null && expiresAt <= Date.now())) return jsonError(401, "CONNECTION_INVALID", "The MCP connection is revoked or expired.");
     if (hashSecret(value) !== connection.secretHash) return jsonError(401, "CONNECTION_INVALID", "The MCP connection secret is invalid.");
     const user = (await getAdminDb().doc(`users/${connection.uid}`).get()).data();
-    if (!user || !["admin", "member"].includes(user.access)) return jsonError(403, "ROLE_REQUIRED", "Member or admin access is required.");
+    if (!user || user.banned || !["admin", "member"].includes(user.access)) return jsonError(403, "ROLE_REQUIRED", "Member or admin access is required.");
     return { uid: connection.uid, access: user.access, connection };
   }
-  return verifyBearer(request);
+  return authenticateDashboard(request);
 }
 
 export function requireScopedCourse(auth: { connection: DocumentData }, subjectSlug: string): NextResponse | null {

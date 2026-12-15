@@ -14,6 +14,7 @@ import {
   RICH_TEXT_LIST_CLASSES,
   sanitizePastedQuestionRichText,
   sanitizeQuestionRichText,
+  questionMathSource,
 } from "./richText";
 
 interface Props {
@@ -24,6 +25,12 @@ interface Props {
 }
 
 type Format = "bold" | "italic" | "underline" | "highlight";
+
+function editorHtml(value: string) {
+  const template = document.createElement("template");
+  template.innerHTML = sanitizeQuestionRichText(value);
+  return template.innerHTML;
+}
 
 const formatConfig: Record<Format, { label: string; command: string }> = {
   bold: { label: "Bold", command: "bold" },
@@ -66,8 +73,12 @@ const RichTextEditor = forwardRef<HTMLDivElement, Props>(
 
     useEffect(() => {
       const editor = editorRef.current;
-      const clean = sanitizeQuestionRichText(value);
-      if (editor && editor.innerHTML !== clean) editor.innerHTML = clean;
+      const clean = editorHtml(value);
+      if (editor && editor.innerHTML !== clean) {
+        const offsets = getSelectionOffsets();
+        editor.innerHTML = clean;
+        restoreSelectionOffsets(offsets);
+      }
     }, [value]);
 
     const getSelectionOffsets = () => {
@@ -187,7 +198,7 @@ const RichTextEditor = forwardRef<HTMLDivElement, Props>(
       if (!editor) return;
       // Read before the rewrite below: overwriting innerHTML drops the selection.
       const offsets = explicitOffsets ?? getSelectionOffsets();
-      const clean = sanitizeQuestionRichText(editor.innerHTML);
+      const clean = editorHtml(editor.innerHTML);
       if (editor.innerHTML !== clean) {
         editor.innerHTML = clean;
         restoreSelectionOffsets(offsets);
@@ -213,7 +224,7 @@ const RichTextEditor = forwardRef<HTMLDivElement, Props>(
       // authors can still format normal text on either side of it.
       const touchesLatex =
         offsets &&
-        Array.from(plainText.matchAll(/\$@[^$]+\$/g)).some((match) => {
+        Array.from(plainText.matchAll(new RegExp(questionMathSource, "g"))).some((match) => {
           const start = match.index ?? 0;
           const end = start + match[0].length;
           return offsets.start < end && offsets.end > start;

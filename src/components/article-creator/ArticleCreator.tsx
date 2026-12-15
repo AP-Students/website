@@ -7,7 +7,6 @@ import { ChevronDown, ClipboardCopy, Upload } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { v4 as uuidv4 } from "uuid";
 import { getUser, getUserAccess } from "@/components/hooks/users";
 import { Save } from "lucide-react";
 import { type QuestionFormat } from "@/types/questions";
@@ -104,7 +103,7 @@ function ArticleCreator({ className }: { className?: string }) {
   });
 
   const pathname = usePathname() ?? "";
-  const pathParts = pathname.split("/").slice(-4);
+  const pathParts = pathname.split("/").slice(-4).map(decodeURIComponent);
   const subject = pathParts[0]!;
   const unit = pathParts[1]!;
   const chapter = pathParts[3]!;
@@ -125,8 +124,7 @@ function ArticleCreator({ className }: { className?: string }) {
           "chapters",
           chapter,
         );
-        const docSnap = await getDoc(docRef);
-        const articleData = docSnap.data() as ArticleData | undefined;
+        const articleData = (await getDoc(docRef)).data() as ArticleData | undefined;
         const editorData = articleData?.data;
         setAuthor(articleData?.author ?? "");
 
@@ -139,6 +137,8 @@ function ArticleCreator({ className }: { className?: string }) {
           setData(editorData);
         }
         setChapterLoading(false);
+      } else {
+        setLoadError("You need porter or admin access to edit articles.");
       }
     })().catch((error) => {
       console.error("Error fetching data:", error);
@@ -163,8 +163,8 @@ function ArticleCreator({ className }: { className?: string }) {
     }
 
     const newArticle = {
-      id: uuidv4(),
-      createdAt: new Date(),
+      id: chapter,
+
       author: articleDraft.author,
       // From this editor's route, like `docRef` below, not `window.location`:
       // a save that finishes after the author has left (Back pressed while it
@@ -217,6 +217,7 @@ function ArticleCreator({ className }: { className?: string }) {
           }
 
           if (block.type === "list") {
+            block.data.meta ??= {};
             // console.dir("before", block.data.meta);
             // cleanUndefined(block);
             // console.dir("after", block.data.meta);
@@ -242,7 +243,7 @@ function ArticleCreator({ className }: { className?: string }) {
       // A pasted table saves `stretched: undefined`, and Firestore rejects
       // the whole chapter over it. Only `data`: `createdAt` is a Date.
       dropUndefinedFields(newArticle.data);
-      await setDoc(docRef, newArticle);
+      await setDoc(docRef, newArticle, { merge: true });
     } catch (error) {
       console.error("Error saving article:", error);
       throw error;

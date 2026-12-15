@@ -13,7 +13,7 @@ const Page = () => {
   const pathname = usePathname() ?? "";
   const { user, loading: userLoading } = useUser();
 
-  const pathParts = pathname.split("/").slice(-4);
+  const pathParts = pathname.split("/").slice(-4).map(decodeURIComponent);
   const subject = pathParts[0] ?? "";
   const unitId = pathParts[1] ?? "";
   const frqId = pathParts[3] ?? "";
@@ -47,19 +47,18 @@ const Page = () => {
       setLoadError(null);
 
       try {
-        const docSnap = await getDoc(
+        const snapshot = await getDoc(
           getFrqTemplateDocRef(subject, unitId, frqId),
         );
-
-        if (!docSnap.exists()) {
+        if (!snapshot.exists()) {
           setLoadError("This FRQ no longer exists.");
           setFrqTemplate(null);
           return;
         }
 
         setFrqTemplate(
-          normalizeFrqTemplate(docSnap.data(), {
-            id: docSnap.id,
+          normalizeFrqTemplate(snapshot.data(), {
+            id: frqId,
             subject,
             unitId,
           }),

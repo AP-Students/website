@@ -96,7 +96,7 @@ const CheckForUnderstanding: React.FC<Props> = ({
       className="max-w-6xl rounded-lg border border-primary bg-primary-foreground p-4"
     >
       <div className="flex items-start gap-2">
-        <div className="markdown flex-1 text-xl text-foreground">
+        <div className="markdown min-w-0 flex-1 text-xl text-foreground">
           <RenderContent
             content={questionInstance.question}
             origin="question"
