@@ -1,5 +1,6 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import FRQGradingRenderer from "@/components/frq/gradingRenderer";
 import { useUser } from "@/components/hooks/UserContext";
 import {
@@ -11,13 +12,8 @@ import type { FRQTemplate, GradableFRQSubmission } from "@/types/frq";
 import { getDoc } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
-type PageProps = {
-  params: {
-    id: string;
-  };
-};
-
-const Page = ({ params }: PageProps) => {
+const Page = () => {
+  const params = useParams<{ id: string }>();
   const { user, loading: userLoading } = useUser();
 
   const [submission, setSubmission] = useState<GradableFRQSubmission | null>(

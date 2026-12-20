@@ -1,5 +1,6 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import SubjectSidebar from "@/components/subject/subject-sidebar";
 import "katex/dist/katex.min.css";
 import { useEffect, useState } from "react";
@@ -15,13 +16,10 @@ import { canViewPorting } from "@/lib/portingVisibility";
 
 export default function Layout({
   children,
-  params,
 }: {
   children: React.ReactNode;
-  params: {
-    slug: string;
-  };
 }) {
+  const params = useParams<{ slug: string }>();
   const { user, loading: userLoading } = useUser();
 
   const [subject, setSubject] = useState<Subject | null>(null);

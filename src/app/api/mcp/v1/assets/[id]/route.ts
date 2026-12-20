@@ -30,7 +30,8 @@ function referencesAsset(value: unknown, id: string, revisionId: string): boolea
 
 // Read-only compatibility for URLs saved before ordinary Storage uploads.
 // New content never needs an import record or a revision-bound image.
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   const revisionId = request.nextUrl.searchParams.get("revisionId");
   if (!revisionId || !/^[\w-]+$/.test(revisionId) || !/^[\w.-]+$/.test(params.id))
     return jsonError(422, "REVISION_REQUIRED", "A valid revision and asset ID are required.");

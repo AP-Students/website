@@ -4,7 +4,7 @@ import "@/styles/globals.css";
 import { useAuthHandlers } from "@/lib/auth";
 import React, { type FormEvent, useState } from "react";
 import Button from "@/components/login/submitButton";
-import type { FirebaseAuthError } from "node_modules/firebase-admin/lib/utils/error";
+import type { FirebaseError } from "firebase/app";
 import Link from "next/link";
 import { Eye, EyeClosed } from "lucide-react";
 
@@ -81,7 +81,7 @@ export default function PasswordResetPage({ code }: { code: string }) {
         "Password reset successful. You can now log in with your new password.",
       );
     } catch (e: unknown) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
       switch (error.code) {
         case "auth/expired-action-code":
           tempErrors.push(

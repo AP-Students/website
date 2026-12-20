@@ -7,7 +7,7 @@
 }
 
 /* https://github.com/css-modules/css-modules/issues/348#issuecomment-642501218 */
-.list :global .depth-0 {
+.list :global(.depth-0) {
   padding-left: 0;
 }
 

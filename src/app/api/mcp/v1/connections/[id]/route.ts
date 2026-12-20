@@ -3,7 +3,8 @@ import { authenticate, jsonError } from "@/lib/mcpApi";
 import { getAdminDb } from "@/lib/mcpAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 
-export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   const auth = await authenticate(request);
   if (auth instanceof NextResponse) return auth;
   const ref = getAdminDb().doc(`mcpConnections/${params.id}`);

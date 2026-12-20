@@ -5,7 +5,7 @@ import { useAuthHandlers } from "@/lib/auth";
 import React, { useState } from "react";
 import Link from "next/link";
 import Button from "@/components/login/submitButton";
-import type { FirebaseAuthError } from "node_modules/firebase-admin/lib/utils/error";
+import type { FirebaseError } from "firebase/app";
 
 export default function Login() {
   const { forgotPassword } = useAuthHandlers();
@@ -38,7 +38,7 @@ export default function Login() {
     try {
       await forgotPassword(email);
     } catch (e: unknown) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
       switch (error.code) {
         case "auth/invalid-email":
           tempErrors.push("Email is invalid.");

@@ -8,7 +8,7 @@ import SubjectBreadcrumb from "@/components/subject/subject-breadcrumb";
 import TableOfContents from "@/components/subject/table-of-contents";
 import UnitAccordion from "@/components/subject/unit-accordion";
 import { useEffect, useState } from "react";
-import { notFound } from "next/navigation";
+import { notFound, useParams } from "next/navigation";
 import usePathname from "@/components/client/pathname";
 import { useUser } from "@/components/hooks/UserContext";
 import { loadUnitFrqs } from "@/lib/firestore/frqListing";
@@ -17,7 +17,8 @@ import SubjectBookmark from "@/components/subject/subject-bookmark";
 import { localFirebase } from "@/lib/firebase-routing";
 import { canViewPorting } from "@/lib/portingVisibility";
 
-const Page = ({ params }: { params: { slug: string } }) => {
+const Page = () => {
+  const params = useParams<{ slug: string }>();
   const pathname = usePathname();
 
   const [subject, setSubject] = useState<Subject | null>(null);
