@@ -1,12 +1,33 @@
 "use client";
 import Link from "next/link";
-import { ChevronRight, Info } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { sectionData } from "@/components/landingPage/APLibrary";
 import { useState } from "react";
 import { updateMySubjects } from "@/lib/manageUser";
 import { Button } from "@/components/ui/button";
 import { findCourse, toSlug } from "@/lib/dashboard/subjects";
 import { useClassProgress } from "@/components/hooks/useClassProgress";
+
+function getCourseSaveErrorMessage(error: unknown): string {
+  const code =
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string"
+      ? error.code
+      : "";
+
+  switch (code) {
+    case "permission-denied":
+      return "You don't have permission to update your classes.";
+    case "unavailable":
+      return "Couldn't connect to save your classes. Check your connection and try again.";
+    case "not-found":
+      return "Couldn't find your account data. Refresh the page and try again.";
+    default:
+      return "Couldn't save your classes. Please try again.";
+  }
+}
 
 export default function MyClasses({
   uid,
@@ -43,11 +64,8 @@ export default function MyClasses({
       await updateMySubjects(uid, selected);
       setIsEditing(false);
     } catch (saveError) {
-      setError(
-        saveError instanceof Error && saveError.message
-          ? saveError.message
-          : "Couldn't save your classes. Please try again.",
-      );
+      console.error("Error saving classes:", saveError);
+      setError(getCourseSaveErrorMessage(saveError));
     } finally {
       setSaving(false);
     }
@@ -105,30 +123,9 @@ export default function MyClasses({
           ))}
 
           {error && (
-            <div
-              className="flex min-w-0 items-start gap-1 text-sm text-red-600"
-              role="alert"
-            >
-              <p className="min-w-0 flex-1 break-words whitespace-pre-wrap [overflow-wrap:anywhere] line-clamp-2">
-                {error}
-              </p>
-              <span className="group relative mt-0.5 shrink-0">
-                <button
-                  type="button"
-                  aria-label={`Show full save error: ${error}`}
-                  className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
-                >
-                  <Info aria-hidden="true" className="h-4 w-4" />
-                </button>
-                <span
-                  role="tooltip"
-                  aria-hidden="true"
-                  className="absolute bottom-full right-0 z-20 mb-2 hidden w-72 max-w-[calc(100vw-2rem)] whitespace-pre-wrap break-words rounded-md border border-red-200 bg-white p-3 text-sm font-normal text-gray-900 shadow-lg group-hover:block group-focus-within:block"
-                >
-                  {error}
-                </span>
-              </span>
-            </div>
+            <p className="text-sm text-red-600" role="alert">
+              {error}
+            </p>
           )}
 
           <div className="flex justify-end gap-2">
