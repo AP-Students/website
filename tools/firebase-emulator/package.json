@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "devDependencies": {
-    "firebase-tools": "15.37.0"
+    "firebase-tools": "16.0.1"
+  },
+  "overrides": {
+    "glob": "^15.0.9"
   }
 }

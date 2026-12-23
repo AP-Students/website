@@ -6,7 +6,7 @@ import { getAuthHref } from "@/lib/redirect";
 import React, { useState } from "react";
 import Link from "next/link";
 import Button from "@/components/login/submitButton";
-import type { FirebaseAuthError } from "node_modules/firebase-admin/lib/utils/error";
+import type { FirebaseError } from "firebase/app";
 import { Eye, EyeClosed } from "lucide-react";
 
 export default function Login() {
@@ -45,7 +45,7 @@ export default function Login() {
     try {
       await signInWithEmail(email, password);
     } catch (e) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
       switch (error.code) {
         case "auth/invalid-email":
           tempErrors.push(

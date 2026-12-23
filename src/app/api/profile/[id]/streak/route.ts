@@ -9,8 +9,9 @@ import { isDocumentId, requireUser } from "@/lib/server/activityRequest";
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } },
+  context: { params: Promise<{ id: string }> },
 ) {
+  const params = await context.params;
   if (!isDocumentId(params.id)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }

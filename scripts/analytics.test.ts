@@ -584,6 +584,7 @@ void test("FRQ grading and feedback still load their template when analytics is 
       "@/components/client/pathname": {
         default: () => "/frq-feedback/submission",
       },
+      "next/navigation": { useParams: () => ({ id: "submission" }) },
       "@/components/frq/gradingRenderer": {},
       "@/components/frq/feedbackRenderer": {},
       "@/lib/frq/feedbackDocument": { buildFeedbackDocument: () => ({}) },
@@ -600,9 +601,7 @@ void test("FRQ grading and feedback still load their template when analytics is 
       `../src/app/${page}/[id]/page.tsx`,
       dependencies,
     );
-    (module.default as unknown as (props: unknown) => unknown)({
-      params: { id: "submission" },
-    });
+    (module.default as unknown as () => unknown)();
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(
       templateReads,

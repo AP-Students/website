@@ -6,7 +6,7 @@ import { getAuthHref } from "@/lib/redirect";
 import React, { type FormEvent, useState } from "react";
 import Link from "next/link";
 import Button from "@/components/login/submitButton";
-import type { FirebaseAuthError } from "node_modules/firebase-admin/lib/utils/error";
+import type { FirebaseError } from "firebase/app";
 import { Eye, EyeOff } from "lucide-react";
 
 export default function Signup() {
@@ -84,7 +84,7 @@ export default function Signup() {
         formObject.password as string,
       );
     } catch (e: unknown) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
       switch (error.code) {
         case "auth/email-already-in-use":
           tempErrors.push("Account with this email already exists.");

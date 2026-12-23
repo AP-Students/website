@@ -1,5 +1,6 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "@/app/admin/subject/link";
 import { ArrowLeft, Save, Plus } from "lucide-react";
@@ -23,7 +24,7 @@ import { AutosaveStatus } from "@/app/admin/subject/autosave-status";
 import { useAutosave } from "@/components/hooks/useAutosave";
 import apClassesData from "@/components/apClasses.json";
 import { cn, formatSlug } from "@/lib/utils";
-import short from "short-uuid";
+import { constants, createTranslator } from "short-uuid";
 import type { ReferenceSheet, Subject, Unit } from "@/types/firestore";
 import type { CalculatorPermission } from "@/lib/calculator";
 import UnitComponent from "./_components/unit";
@@ -46,11 +47,11 @@ function listingVersion(units: Unit[], subject?: Partial<Subject>) {
   ])]);
 }
 
-const translator = short(short.constants.flickrBase58);
+const translator = createTranslator(constants.flickrBase58);
 
 function generateShortId() {
   const timestamp = Date.now().toString(36).slice(-4);
-  const randomPart = translator.new().slice(0, 4);
+  const randomPart = translator.generate().slice(0, 4);
   return timestamp + randomPart;
 }
 
@@ -89,7 +90,8 @@ const emptyData: Subject = {
   ],
 };
 
-export default function Page({ params }: { params: { slug: string } }) {
+export default function Page() {
+  const params = useParams<{ slug: string }>();
   const { user, error, setError, setLoading } = useUser();
   const [subjectTitle, setSubjectTitle] = useState<string>("");
   const savedListing = useRef(listingVersion([]));

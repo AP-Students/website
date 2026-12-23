@@ -16,8 +16,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v3
         with:
-          # This is the node version I've been using
-          node-version: 18
+          node-version: 24
 
       - name: Create .env file
         run: |

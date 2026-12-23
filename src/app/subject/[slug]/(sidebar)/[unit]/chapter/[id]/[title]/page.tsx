@@ -19,7 +19,8 @@ type PageParams = { slug: string; unit: string; id: string; title: string };
  * server-side (e.g. a transient REST failure), we also fall back to the client
  * renderer rather than showing nothing.
  */
-export default async function Page({ params }: { params: PageParams }) {
+export default async function Page(props: { params: Promise<PageParams> }) {
+  const params = await props.params;
   const subject = await getSubject(params.slug);
   const unitNum = Number(params.unit.split("-")[1]);
   const unitIndex = subject?.hasUnit0 ? unitNum : unitNum - 1;

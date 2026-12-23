@@ -13,18 +13,18 @@ import {
 import { Button } from "@/components/ui/button";
 import type { Unit, Chapter, UnitTest } from "@/types/firestore";
 import type { FRQTemplate } from "@/types/frq";
-import short from "short-uuid";
+import { constants, createTranslator } from "short-uuid";
 import UnitTests from "./unitTests";
 import UnitFrqs from "./unitFrqs";
 import ChapterContent from "./chapterContent";
 import { Input } from "@/components/ui/input";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 
-const translator = short(short.constants.flickrBase58);
+const translator = createTranslator(constants.flickrBase58);
 
 function generateShortId() {
   const timestamp = Date.now().toString(36).slice(-4);
-  const randomPart = translator.new().slice(0, 4);
+  const randomPart = translator.generate().slice(0, 4);
   return timestamp + randomPart;
 }
 

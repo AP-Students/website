@@ -9,12 +9,13 @@ import { getSubjectTitle } from "@/lib/sitemap-data";
 export async function generateMetadata({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const name = (await getSubjectTitle(params.slug)) ?? "AP Subject";
+  const { slug } = await params;
+  const name = (await getSubjectTitle(slug)) ?? "AP Subject";
   const title = `${name} Study Guide & Notes`;
   const description = `Free ${name} study guides, unit-by-unit notes, and practice questions written by students who aced the exam. Review every unit of ${name} on FiveHive.`;
-  const url = `/subject/${params.slug}`;
+  const url = `/subject/${slug}`;
 
   return {
     title,

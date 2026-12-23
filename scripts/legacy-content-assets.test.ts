@@ -39,7 +39,7 @@ void test("previously published images survive normal editor saves without impor
       }) }) }),
     },
   };
-  const exports: { GET?: (request: Request, context: { params: { id: string } }) => Promise<Response> } = {};
+  const exports: { GET?: (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response> } = {};
   const source = readFileSync(new URL("../src/app/api/mcp/v1/assets/[id]/route.ts", import.meta.url), "utf8");
   runInNewContext(ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
@@ -51,7 +51,7 @@ void test("previously published images survive normal editor saves without impor
     const request = Object.assign(new Request("https://fivehive.org" + url, { headers }), {
       nextUrl: new URL("https://fivehive.org" + url),
     });
-    return exports.GET!(request, { params: { id: "figure" } });
+    return exports.GET!(request, { params: Promise.resolve({ id: "figure" }) });
   };
   const publicImage = await get();
   assert.equal(publicImage.status, 200);

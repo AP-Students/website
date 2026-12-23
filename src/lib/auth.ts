@@ -14,7 +14,7 @@ import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase"; // Firestore instance
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { type FirebaseAuthError } from "node_modules/firebase-admin/lib/utils/error";
+import type { FirebaseError } from "firebase/app";
 import { useUser } from "@/components/hooks/UserContext";
 import { getSafeRedirectPath } from "@/lib/redirect";
 
@@ -102,7 +102,7 @@ export const useAuthHandlers = () => {
       await updateUser();
       continueAfterSignup();
     } catch (e: unknown) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
 
       throw {
         code: error.code,
@@ -138,7 +138,7 @@ export const useAuthHandlers = () => {
       await updateUser();
       return userCredential;
     } catch (e: unknown) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
       throw {
         code: error.code,
         message:
@@ -176,7 +176,7 @@ export const useAuthHandlers = () => {
       if (isNewUser) continueAfterSignup();
       else leaveAuthPage();
     } catch (e: unknown) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
       throw {
         code: error.code,
         message:
@@ -191,7 +191,7 @@ export const useAuthHandlers = () => {
     try {
       await sendPasswordResetEmail(auth, email);
     } catch (e: unknown) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
       throw {
         code: error.code,
         message:
@@ -206,7 +206,7 @@ export const useAuthHandlers = () => {
     try {
       await confirmPasswordReset(auth, code, newPassword);
     } catch (e) {
-      const error = e as FirebaseAuthError;
+      const error = e as FirebaseError;
       throw {
         code: error.code,
         message:

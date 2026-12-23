@@ -1,11 +1,9 @@
 import FeedbackDetailsClient from './FeedbackDetailsClient';
 
 interface PageProps {
-  params: {
-    slug: string;
-  };
+  params: Promise<{ slug: string }>;
 }
 
-export default function FeedbackDetailsPage({ params }: PageProps) {
-  return <FeedbackDetailsClient slug={params.slug} />;
+export default async function FeedbackDetailsPage({ params }: PageProps) {
+  return <FeedbackDetailsClient slug={(await params).slug} />;
 }
