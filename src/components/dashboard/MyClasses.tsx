@@ -1,12 +1,19 @@
 "use client";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Info } from "lucide-react";
 import { sectionData } from "@/components/landingPage/APLibrary";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { updateMySubjects } from "@/lib/manageUser";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { findCourse, toSlug } from "@/lib/dashboard/subjects";
 import { useClassProgress } from "@/components/hooks/useClassProgress";
+
+const ERROR_PREVIEW_LENGTH = 80;
 
 function getCourseSaveErrorMessage(error: unknown): string {
   const code =
@@ -24,8 +31,125 @@ function getCourseSaveErrorMessage(error: unknown): string {
       return "Couldn't connect to save your classes. Check your connection and try again.";
     case "not-found":
       return "Couldn't find your account data. Refresh the page and try again.";
-return error instanceof Error ? error.message : "Couldn't save your classes. Please try again.";
+    default:
+      return "Couldn't save your classes. Please try again.";
   }
+}
+
+function SaveErrorMessage({ message }: { message: string }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointerDown = useRef(false);
+  const openedByHover = useRef(false);
+  const suppressFocusOpen = useRef(false);
+  const isLong = message.length > ERROR_PREVIEW_LENGTH;
+
+  const clearCloseTimer = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+
+  const openDetails = () => {
+    clearCloseTimer();
+    setOpen(true);
+  };
+
+  const scheduleClose = () => {
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => {
+      setOpen(false);
+      openedByHover.current = false;
+      closeTimer.current = null;
+    }, 150);
+  };
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  return (
+    <div className="flex min-w-0 items-start gap-1 text-sm text-red-600">
+      <p
+        className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${isLong ? "line-clamp-2" : ""}`}
+        role="alert"
+      >
+        {message}
+      </p>
+      <Popover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen) {
+            clearCloseTimer();
+            openedByHover.current = false;
+          }
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label="Show full error"
+            className="mt-0.5 shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            onPointerDown={() => {
+              pointerDown.current = true;
+            }}
+            onPointerUp={() => {
+              pointerDown.current = false;
+            }}
+            onPointerCancel={() => {
+              pointerDown.current = false;
+            }}
+            onPointerEnter={(event) => {
+              if (event.pointerType === "mouse") {
+                openedByHover.current = true;
+                openDetails();
+              }
+            }}
+            onPointerLeave={(event) => {
+              if (event.pointerType === "mouse") scheduleClose();
+            }}
+            onFocus={() => {
+              const shouldOpen =
+                !pointerDown.current && !suppressFocusOpen.current;
+              suppressFocusOpen.current = false;
+              if (shouldOpen) openDetails();
+            }}
+            onBlur={scheduleClose}
+            onClick={(event) => {
+              if (openedByHover.current) event.preventDefault();
+            }}
+          >
+            <Info aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          align="end"
+          className="max-w-[calc(100vw-2rem)] whitespace-pre-wrap break-words p-3 text-sm"
+          onOpenAutoFocus={(event) => {
+            if (openedByHover.current) event.preventDefault();
+          }}
+          onCloseAutoFocus={() => {
+            suppressFocusOpen.current = true;
+            setTimeout(() => {
+              suppressFocusOpen.current = false;
+            }, 0);
+          }}
+          onPointerEnter={openDetails}
+          onPointerLeave={scheduleClose}
+          onFocus={openDetails}
+          onBlur={scheduleClose}
+        >
+          {message}
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
 }
 
 export default function MyClasses({
@@ -121,11 +245,7 @@ export default function MyClasses({
             </div>
           ))}
 
-          {error && (
-            <p className="text-sm text-red-600" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <SaveErrorMessage message={error} />}
 
           <div className="flex justify-end gap-2">
             <Button
