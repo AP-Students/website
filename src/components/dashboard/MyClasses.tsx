@@ -1,12 +1,217 @@
 "use client";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Info } from "lucide-react";
 import { sectionData } from "@/components/landingPage/APLibrary";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { updateMySubjects } from "@/lib/manageUser";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { findCourse, toSlug } from "@/lib/dashboard/subjects";
 import { useClassProgress } from "@/components/hooks/useClassProgress";
+
+const ERROR_PREVIEW_LENGTH = 80;
+
+interface CourseSaveError {
+  summary: string;
+  details?: string;
+}
+
+const SAFE_FIRESTORE_ERROR_CODES = new Set([
+  "aborted",
+  "already-exists",
+  "cancelled",
+  "data-loss",
+  "deadline-exceeded",
+  "failed-precondition",
+  "internal",
+  "invalid-argument",
+  "not-found",
+  "out-of-range",
+  "permission-denied",
+  "resource-exhausted",
+  "unauthenticated",
+  "unavailable",
+  "unknown",
+  "unimplemented",
+]);
+
+function getSafeFirestoreErrorCode(error: unknown): string | null {
+  const rawCode =
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string"
+      ? error.code
+      : null;
+  if (!rawCode) return null;
+
+  const code = rawCode.startsWith("firestore/")
+    ? rawCode.slice("firestore/".length)
+    : rawCode;
+  return SAFE_FIRESTORE_ERROR_CODES.has(code) ? code : null;
+}
+
+function getCourseSaveError(error: unknown): CourseSaveError {
+  const code = getSafeFirestoreErrorCode(error);
+
+  switch (code) {
+    case "permission-denied":
+      return {
+        summary: "You don't have permission to update your classes.",
+        details:
+          "Firestore rejected the update because the signed-in account lacks permission.",
+      };
+    case "unavailable":
+      return {
+        summary:
+          "Couldn't connect to save your classes. Check your connection and try again.",
+        details:
+          "Firestore was temporarily unavailable, so the update didn't complete.",
+      };
+    case "not-found":
+      return {
+        summary: "Couldn't find your account data. Refresh the page and try again.",
+        details:
+          "Firestore couldn't find the account document required for this update.",
+      };
+    default:
+      return {
+        summary: "Couldn't save your classes. Please try again.",
+        details: code ? `Firebase error code: ${code}.` : undefined,
+      };
+  }
+}
+
+function SaveErrorMessage({ error }: { error: CourseSaveError }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointerDown = useRef(false);
+  const openedByHover = useRef(false);
+  const suppressFocusOpen = useRef(false);
+  const isLong = error.summary.length > ERROR_PREVIEW_LENGTH;
+  const hasMoreDetails = Boolean(
+    error.details && error.details !== error.summary,
+  );
+  const showDetails = isLong || hasMoreDetails;
+
+  const clearCloseTimer = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+
+  const openDetails = () => {
+    clearCloseTimer();
+    setOpen(true);
+  };
+
+  const scheduleClose = () => {
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => {
+      setOpen(false);
+      openedByHover.current = false;
+      closeTimer.current = null;
+    }, 150);
+  };
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  return (
+    <div className="flex min-w-0 items-start gap-1 text-sm text-red-600">
+      <p
+        className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${isLong ? "line-clamp-2" : ""}`}
+        role="alert"
+      >
+        {error.summary}
+      </p>
+      {showDetails && (
+        <Popover
+          open={open}
+          onOpenChange={(nextOpen) => {
+            setOpen(nextOpen);
+            if (!nextOpen) {
+              clearCloseTimer();
+              openedByHover.current = false;
+            }
+          }}
+        >
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={
+                hasMoreDetails ? "Show save error details" : "Show full error"
+              }
+              className="mt-0.5 shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+              onPointerDown={() => {
+                pointerDown.current = true;
+              }}
+              onPointerUp={() => {
+                pointerDown.current = false;
+              }}
+              onPointerCancel={() => {
+                pointerDown.current = false;
+              }}
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") {
+                  openedByHover.current = true;
+                  openDetails();
+                }
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") scheduleClose();
+              }}
+              onFocus={() => {
+                const shouldOpen =
+                  !pointerDown.current && !suppressFocusOpen.current;
+                suppressFocusOpen.current = false;
+                if (shouldOpen) openDetails();
+              }}
+              onBlur={scheduleClose}
+              onClick={(event) => {
+                if (openedByHover.current) event.preventDefault();
+              }}
+            >
+              <Info aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="end"
+            className="max-w-[calc(100vw-2rem)] whitespace-pre-wrap break-words p-3 text-sm"
+            onOpenAutoFocus={(event) => {
+              if (openedByHover.current) event.preventDefault();
+            }}
+            onCloseAutoFocus={() => {
+              suppressFocusOpen.current = true;
+              setTimeout(() => {
+                suppressFocusOpen.current = false;
+              }, 0);
+            }}
+            onPointerEnter={openDetails}
+            onPointerLeave={scheduleClose}
+            onFocus={openDetails}
+            onBlur={scheduleClose}
+          >
+            {isLong && <p>{error.summary}</p>}
+            {hasMoreDetails && error.details && (
+              <p className={isLong ? "mt-2" : ""}>{error.details}</p>
+            )}
+          </PopoverContent>
+        </Popover>
+      )}
+    </div>
+  );
+}
 
 export default function MyClasses({
   uid,
@@ -18,7 +223,7 @@ export default function MyClasses({
   const [isEditing, setIsEditing] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CourseSaveError | null>(null);
   const { progress, error: progressError } = useClassProgress(
     uid,
     subjectSlugs,
@@ -42,8 +247,9 @@ export default function MyClasses({
     try {
       await updateMySubjects(uid, selected);
       setIsEditing(false);
-    } catch {
-      setError("Couldn't save your classes. Please try again.");
+    } catch (saveError) {
+      console.error("Error saving classes:", saveError);
+      setError(getCourseSaveError(saveError));
     } finally {
       setSaving(false);
     }
@@ -100,7 +306,7 @@ export default function MyClasses({
             </div>
           ))}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <SaveErrorMessage error={error} />}
 
           <div className="flex justify-end gap-2">
             <Button
