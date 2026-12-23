@@ -24,8 +24,7 @@ function getCourseSaveErrorMessage(error: unknown): string {
       return "Couldn't connect to save your classes. Check your connection and try again.";
     case "not-found":
       return "Couldn't find your account data. Refresh the page and try again.";
-    default:
-      return "Couldn't save your classes. Please try again.";
+return error instanceof Error ? error.message : "Couldn't save your classes. Please try again.";
   }
 }
 
